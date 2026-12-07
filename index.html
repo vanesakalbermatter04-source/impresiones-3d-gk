@@ -199,6 +199,19 @@
       border-color: var(--ink);
     }
 
+    .status-bar {
+      max-width: 1120px;
+      margin: 4px auto 0;
+      padding: 0 16px;
+      font-size: 0.78rem;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
     .grid {
       max-width: 1120px;
       margin: 12px auto 0;
@@ -391,27 +404,6 @@
       gap: 8px;
     }
 
-    .var-row {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 8px;
-      flex-wrap: wrap;
-      background: var(--bg);
-      border: 1px solid var(--border);
-      padding: 6px 8px;
-      border-radius: 8px;
-      font-size: 0.78rem;
-    }
-
-    .var-thumb {
-      width: 28px;
-      height: 28px;
-      border-radius: 6px;
-      object-fit: cover;
-      border: 1px solid var(--border);
-    }
-
     .form-grid {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
@@ -469,7 +461,8 @@
       </div>
     </div>
     <div class="header-actions">
-      <button class="btn-ghost" onclick="openAdmin()">🔒 Admin / Fotos</button>
+      <button class="btn-ghost" onclick="syncFromGoogleSheets(true)">🔄 Actualizar</button>
+      <button class="btn-ghost" onclick="openAdmin()">🔒 Admin</button>
       <button class="btn-accent" onclick="openCart()">🛒 Pedido (<span id="top-count">0</span>)</button>
     </div>
   </div>
@@ -487,6 +480,10 @@
   <input type="search" id="search" class="search-input" placeholder="Buscar llaveros, macetas, toppers, souvenirs, deco..." oninput="renderCatalog()" />
   <div class="cats" id="categories"></div>
 </section>
+
+<div class="status-bar">
+  <span id="sync-status">Cargando catálogo desde Google Sheets...</span>
+</div>
 
 <main class="grid" id="catalog"></main>
 
@@ -523,10 +520,22 @@
   <div class="drawer wide">
     <div class="drawer-head">
       <div>
-        <h3>⚙️ Administrar productos, variantes y fotos</h3>
-        <p style="font-size:0.78rem; color:var(--muted);">Podés asignar foto general, foto por tamaño o foto por color.</p>
+        <h3>⚙️ Configuración de Catálogo y WhatsApp</h3>
+        <p style="font-size:0.78rem; color:var(--muted);">Los productos se leen en vivo desde Google Sheets para todos los usuarios.</p>
       </div>
       <button class="btn-ghost btn-sm" onclick="closeAdmin()">✕</button>
+    </div>
+
+    <div class="admin-box">
+      <strong>📊 Enlace CSV de Google Sheets</strong>
+      <input type="text" id="sheets-url" />
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <button class="btn-accent btn-sm" onclick="saveSheetsUrl()">Guardar y sincronizar ahora</button>
+        <button class="btn-ghost btn-sm" onclick="resetSheetsUrl()">Restaurar enlace original</button>
+      </div>
+      <p style="font-size:0.76rem; color:var(--muted);">
+        Columnas en Sheets: <code>id</code>, <code>nombre</code>, <code>categoria</code>, <code>descripcion</code>, <code>foto</code>, <code>tamanos</code> (ej: <code>Chico: 5500; Grande: 9000</code>), <code>colores</code> (ej: <code>Blanco, Dorado (+500)</code>), <code>activo</code> (<code>SI</code>/<code>NO</code>).
+      </p>
     </div>
 
     <div class="admin-box">
@@ -551,20 +560,6 @@
       </div>
       <button class="btn-accent btn-sm" style="width:fit-content;" onclick="saveWhatsAppConfig()">Guardar WhatsApp</button>
     </div>
-
-    <div class="admin-box">
-      <strong>➕ Agregar nuevo producto</strong>
-      <div class="form-grid">
-        <input type="text" id="new-name" placeholder="Nombre del producto" />
-        <input type="text" id="new-cat" placeholder="Categoría (ej: Souvenirs)" />
-        <input type="text" id="new-sizes" placeholder="Tamaños (ej: Chico: 2500, Grande: 4000)" />
-        <input type="text" id="new-colors" placeholder="Colores (ej: Blanco, Negro, Dorado (+500))" />
-      </div>
-      <input type="text" id="new-desc" placeholder="Descripción breve / medidas" />
-      <button class="btn-accent btn-sm" style="width:fit-content;" onclick="addProduct()">+ Agregar al catálogo</button>
-    </div>
-
-    <div id="admin-list" style="display:flex; flex-direction:column; gap:10px;"></div>
   </div>
 </div>
 
@@ -578,6 +573,10 @@
 <div class="toast" id="toast"></div>
 
 <script>
+  const DEFAULT_SHEETS_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vRVnqdLB6m0Yt2kPCYyCQZezJXQlcZ9QCDJZhsPZHjdDNEu-5umGO5y8_B4scmq5Nc9ierrKDd9k_kn/pub?gid=0&single=true&output=csv";
+  const DEFAULT_WA = { number: "5493408684067", label: "Impresiones 3d GK" };
+  const DEFAULT_ADMIN_PIN = "2026";
+
   const COLOR_MAP = {
     "blanco": "#F8FAFC",
     "negro": "#1F2937",
@@ -594,10 +593,7 @@
     "a elección": "#CBD5E1"
   };
 
-  const DEFAULT_WA = { number: "5493408684067", label: "Impresiones 3d GK" };
-  const DEFAULT_ADMIN_PIN = "2026";
-
-  const DEFAULT_PRODUCTS = [
+  const FALLBACK_PRODUCTS = [
     {
       id: "llavero-tematico",
       name: "Llavero Temático Personalizado",
@@ -635,108 +631,173 @@
         { label: "Negro", photo: "" },
         { label: "Dorado (+700)", photo: "" }
       ]
-    },
-    {
-      id: "porta-sahumerio",
-      name: "Porta Sahumerio Elefante",
-      category: "Deco y Hogar",
-      description: "Bandeja recolectora con figura de elefante para varillas de sahumerio.",
-      photo: "",
-      sizes: [
-        { label: "Estándar (22 cm)", price: 9800, photo: "" }
-      ],
-      colors: [
-        { label: "Blanco", photo: "" },
-        { label: "Verde Salvia", photo: "" },
-        { label: "Negro", photo: "" },
-        { label: "Dorado (+800)", photo: "" }
-      ]
-    },
-    {
-      id: "regalo-mama",
-      name: "Marcador / Cartel Día de la Madre",
-      category: "Regalos",
-      description: "Diseños especiales con flor o cartel 'Mamá' para acompañar regalos.",
-      photo: "",
-      sizes: [
-        { label: "Marcador unidad", price: 2800, photo: "" },
-        { label: "Cartel deco", price: 6200, photo: "" }
-      ],
-      colors: [
-        { label: "Rosa", photo: "" },
-        { label: "Azul", photo: "" },
-        { label: "Blanco", photo: "" },
-        { label: "Dorado (+500)", photo: "" }
-      ]
     }
   ];
 
-  function normalizeProduct(p) {
-    const sizes = Array.isArray(p.sizes) && p.sizes.length
-      ? p.sizes.map(s => typeof s === "string"
-          ? { label: s, price: 0, photo: "" }
-          : { label: s.label || "Estándar", price: Number(s.price || 0), photo: s.photo || "" })
-      : [{ label: "Estándar", price: Number(p.price || 0), photo: "" }];
-
-    const colors = Array.isArray(p.colors) && p.colors.length
-      ? p.colors.map(c => typeof c === "string"
-          ? { label: c, photo: "" }
-          : { label: c.label || "A elección", photo: c.photo || "" })
-      : [{ label: "A elección", photo: "" }];
-
-    return {
-      id: p.id || ("prod-" + Math.random().toString(36).slice(2, 8)),
-      name: p.name || "Producto",
-      category: p.category || "General",
-      description: p.description || "",
-      photo: p.photo || "",
-      sizes,
-      colors
-    };
-  }
-
-  function loadInitialProducts() {
+  let sheetsUrl = localStorage.getItem("gk3d_sheets_url") || DEFAULT_SHEETS_CSV_URL;
+  let waConfig = (() => {
     try {
-      const parsed = JSON.parse(localStorage.getItem("gk3d_products") || "null");
-      if (Array.isArray(parsed) && parsed.length > 0) return parsed.map(normalizeProduct);
-    } catch (e) {}
-    return DEFAULT_PRODUCTS.map(normalizeProduct);
-  }
-
-  function loadInitialWa() {
-    try {
-      const parsed = JSON.parse(localStorage.getItem("gk3d_wa") || "null");
-      if (parsed && typeof parsed === "object" && parsed.number) {
-        return {
-          number: String(parsed.number).replace(/\D/g, "") || DEFAULT_WA.number,
-          label: String(parsed.label || DEFAULT_WA.label).trim() || DEFAULT_WA.label
-        };
-      }
+      const p = JSON.parse(localStorage.getItem("gk3d_wa") || "null");
+      if (p && p.number) return { number: String(p.number).replace(/\D/g, ""), label: p.label || DEFAULT_WA.label };
     } catch (e) {}
     return { ...DEFAULT_WA };
-  }
-
-  let products = loadInitialProducts();
-  let waConfig = loadInitialWa();
+  })();
   let adminPin = localStorage.getItem("gk3d_admin_pin") || DEFAULT_ADMIN_PIN;
   let isAdminUnlocked = false;
+  let products = [...FALLBACK_PRODUCTS];
   let selectedCategory = "Todos";
   let cart = [];
 
   const selectionState = {};
   function initSelection(p) {
     if (!selectionState[p.id]) {
-      selectionState[p.id] = {
-        sizeIdx: 0,
-        colorIdx: 0,
-        lastVariantType: "size",
-        note: ""
-      };
+      selectionState[p.id] = { sizeIdx: 0, colorIdx: 0, lastVariantType: "size", note: "" };
     }
     const st = selectionState[p.id];
     if (st.sizeIdx >= p.sizes.length) st.sizeIdx = 0;
     if (st.colorIdx >= p.colors.length) st.colorIdx = 0;
     return st;
+  }
+
+  function normalizeImageUrl(url) {
+    const clean = String(url || "").trim();
+    if (!clean) return "";
+    // Convierte enlaces compartidos de Google Drive a enlace directo de imagen
+    const driveFileMatch = clean.match(/drive\.google\.com\/file\/d\/([^/]+)/);
+    if (driveFileMatch) return `https://drive.google.com/thumbnail?id=${driveFileMatch[1]}&sz=w1000`;
+    const driveOpenMatch = clean.match(/drive\.google\.com\/open\?id=([^&]+)/);
+    if (driveOpenMatch) return `https://drive.google.com/thumbnail?id=${driveOpenMatch[1]}&sz=w1000`;
+    return clean;
+  }
+
+  function parseCSV(text) {
+    const rows = [];
+    let row = [];
+    let cur = "";
+    let inQuotes = false;
+
+    for (let i = 0; i < text.length; i++) {
+      const ch = text[i];
+      const next = text[i + 1];
+      if (ch === '"' && inQuotes && next === '"') {
+        cur += '"';
+        i++;
+      } else if (ch === '"') {
+        inQuotes = !inQuotes;
+      } else if (ch === "," && !inQuotes) {
+        row.push(cur);
+        cur = "";
+      } else if ((ch === "\n" || ch === "\r") && !inQuotes) {
+        if (ch === "\r" && next === "\n") i++;
+        row.push(cur);
+        if (row.some(cell => cell.trim() !== "")) rows.push(row);
+        row = [];
+        cur = "";
+      } else {
+        cur += ch;
+      }
+    }
+    if (cur.length > 0 || row.length > 0) {
+      row.push(cur);
+      if (row.some(cell => cell.trim() !== "")) rows.push(row);
+    }
+    return rows;
+  }
+
+  function normalizeHeader(h) {
+    return String(h || "")
+      .trim()
+      .toLowerCase()
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/ñ/g, "n");
+  }
+
+  function parseSizesCell(raw) {
+    const text = String(raw || "").trim();
+    if (!text) return [{ label: "Estándar", price: 0, photo: "" }];
+    const sep = text.includes(";") ? ";" : ",";
+    return text.split(sep).map(part => {
+      const [left, photoPart] = part.split("|");
+      const colonIdx = left.lastIndexOf(":");
+      if (colonIdx === -1) {
+        return { label: left.trim() || "Estándar", price: 0, photo: normalizeImageUrl(photoPart) };
+      }
+      const label = left.slice(0, colonIdx).trim() || "Estándar";
+      const price = Number(left.slice(colonIdx + 1).replace(/\D/g, "")) || 0;
+      return { label, price, photo: normalizeImageUrl(photoPart) };
+    }).filter(s => s.label);
+  }
+
+  function parseColorsCell(raw) {
+    const text = String(raw || "").trim();
+    if (!text) return [{ label: "A elección", photo: "" }];
+    const sep = text.includes(";") ? ";" : ",";
+    return text.split(sep).map(part => {
+      const [labelPart, photoPart] = part.split("|");
+      return {
+        label: (labelPart || "").trim(),
+        photo: normalizeImageUrl(photoPart)
+      };
+    }).filter(c => c.label);
+  }
+
+  async function syncFromGoogleSheets(manual = false) {
+    const statusEl = document.getElementById("sync-status");
+    statusEl.textContent = "Sincronizando catálogo con Google Sheets...";
+    try {
+      const cacheBuster = (sheetsUrl.includes("?") ? "&" : "?") + "_t=" + Date.now();
+      const res = await fetch(sheetsUrl + cacheBuster);
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      const csvText = await res.text();
+      const rows = parseCSV(csvText);
+
+      if (rows.length < 2) {
+        products = [...FALLBACK_PRODUCTS];
+        statusEl.textContent = "Planilla sin filas cargadas aún (mostrando catálogo de ejemplo).";
+        renderCategories();
+        renderCatalog();
+        return;
+      }
+
+      const headers = rows[0].map(normalizeHeader);
+      const idx = name => headers.indexOf(name);
+
+      const loaded = rows.slice(1).map((r, rIdx) => {
+        const get = col => (idx(col) >= 0 ? (r[idx(col)] || "").trim() : "");
+        const activo = get("activo").toUpperCase();
+        if (activo === "NO" || activo === "FALSE" || activo === "0") return null;
+
+        const name = get("nombre") || get("producto");
+        if (!name) return null;
+
+        return {
+          id: get("id") || ("sheet-" + (rIdx + 1)),
+          name,
+          category: get("categoria") || "General",
+          description: get("descripcion"),
+          photo: normalizeImageUrl(get("foto") || get("imagen")),
+          sizes: parseSizesCell(get("tamanos") || get("precio")),
+          colors: parseColorsCell(get("colores"))
+        };
+      }).filter(Boolean);
+
+      if (loaded.length > 0) {
+        products = loaded;
+        statusEl.textContent = `Catálogo sincronizado (${loaded.length} productos activos)`;
+        if (manual) showToast("Catálogo actualizado desde Google Sheets");
+      } else {
+        products = [...FALLBACK_PRODUCTS];
+        statusEl.textContent = "No hay productos activos en la planilla (mostrando ejemplo).";
+      }
+    } catch (err) {
+      products = [...FALLBACK_PRODUCTS];
+      statusEl.textContent = "No se pudo leer Google Sheets ahora (mostrando catálogo local).";
+      if (manual) showToast("Error al leer Google Sheets");
+    }
+
+    renderCategories();
+    renderCatalog();
   }
 
   function parseColorSurcharge(colorStr) {
@@ -761,14 +822,6 @@
     el._t = setTimeout(() => { el.style.display = "none"; }, 2200);
   }
 
-  function saveProducts() {
-    try {
-      localStorage.setItem("gk3d_products", JSON.stringify(products));
-    } catch (e) {
-      showToast("Espacio lleno en navegador: usá fotos más livianas");
-    }
-  }
-
   function getActivePhoto(p, st) {
     const sizeObj = p.sizes[st.sizeIdx];
     const colorObj = p.colors[st.colorIdx];
@@ -780,6 +833,7 @@
 
   function renderCategories() {
     const cats = ["Todos", ...new Set(products.map(p => p.category).filter(Boolean))];
+    if (!cats.includes(selectedCategory)) selectedCategory = "Todos";
     const wrap = document.getElementById("categories");
     wrap.innerHTML = cats.map(c =>
       `<button class="cat-pill ${c === selectedCategory ? "active" : ""}" onclick="selectCat('${c.replace(/'/g, "\\'")}')">${c}</button>`
@@ -820,7 +874,7 @@
             <div class="card-img-wrap">
               <span class="badge-cat">${p.category}</span>
               ${activePhoto
-                ? `<img src="${activePhoto}" alt="${p.name} - ${sizeObj.label} - ${colorObj.label}" />`
+                ? `<img src="${activePhoto}" alt="${p.name}" onerror="this.style.display='none'" />`
                 : `<div class="placeholder-3d"><span>🖨️</span><div>Sin foto cargada aún</div></div>`
               }
             </div>
@@ -836,7 +890,7 @@
                 <div class="pills">
                   ${p.sizes.map((s, idx) => `
                     <button type="button" class="opt-pill ${idx === st.sizeIdx ? "selected" : ""}" onclick="pickSize('${p.id}', ${idx})">
-                      ${s.label} · ${formatMoney(s.price)} ${s.photo ? "📷" : ""}
+                      ${s.label} · ${formatMoney(s.price)}
                     </button>
                   `).join("")}
                 </div>
@@ -847,7 +901,7 @@
                 <div class="pills">
                   ${p.colors.map((col, idx) => `
                     <button type="button" class="opt-pill ${idx === st.colorIdx ? "selected" : ""}" onclick="pickColor('${p.id}', ${idx})">
-                      <span class="color-dot" style="background:${getColorHex(col.label)}"></span> ${col.label} ${col.photo ? "📷" : ""}
+                      <span class="color-dot" style="background:${getColorHex(col.label)}"></span> ${col.label}
                     </button>
                   `).join("")}
                 </div>
@@ -1033,16 +1087,31 @@
       }
       isAdminUnlocked = true;
     }
+    document.getElementById("sheets-url").value = sheetsUrl;
     document.getElementById("wa-number").value = waConfig.number;
     document.getElementById("wa-label").value = waConfig.label;
     document.getElementById("admin-pin-input").value = "";
-    renderAdminList();
     document.getElementById("admin-overlay").classList.add("open");
   }
 
   function closeAdmin() {
     isAdminUnlocked = false;
     document.getElementById("admin-overlay").classList.remove("open");
+  }
+
+  function saveSheetsUrl() {
+    const val = (document.getElementById("sheets-url").value || "").trim();
+    if (!val) return showToast("Pegá un enlace CSV válido");
+    sheetsUrl = val;
+    localStorage.setItem("gk3d_sheets_url", sheetsUrl);
+    syncFromGoogleSheets(true);
+  }
+
+  function resetSheetsUrl() {
+    sheetsUrl = DEFAULT_SHEETS_CSV_URL;
+    localStorage.removeItem("gk3d_sheets_url");
+    document.getElementById("sheets-url").value = sheetsUrl;
+    syncFromGoogleSheets(true);
   }
 
   function saveAdminPin() {
@@ -1065,184 +1134,11 @@
     showToast("WhatsApp actualizado");
   }
 
-  function addProduct() {
-    const name = document.getElementById("new-name").value.trim();
-    const category = document.getElementById("new-cat").value.trim() || "General";
-    const sizesRaw = document.getElementById("new-sizes").value.trim();
-    const colorsRaw = document.getElementById("new-colors").value.trim();
-    const description = document.getElementById("new-desc").value.trim();
-
-    if (!name) return showToast("Escribí el nombre del producto");
-
-    const sizes = (sizesRaw || "Estándar: 3000").split(",").map(part => {
-      const [label, price] = part.split(":");
-      return { label: (label || "Estándar").trim(), price: Number((price || "0").replace(/\D/g, "")) || 0, photo: "" };
-    });
-
-    const colors = (colorsRaw || "A elección").split(",").map(c => c.trim()).filter(Boolean).map(label => ({ label, photo: "" }));
-
-    products.unshift({
-      id: "prod-" + Date.now(),
-      name,
-      category,
-      description,
-      photo: "",
-      sizes,
-      colors
-    });
-
-    saveProducts();
-    renderCategories();
-    renderCatalog();
-    renderAdminList();
-    document.getElementById("new-name").value = "";
-    document.getElementById("new-desc").value = "";
-    showToast("Producto agregado");
-  }
-
-  function compressImage(file, onDone) {
-    const reader = new FileReader();
-    reader.onload = () => {
-      const img = new Image();
-      img.onload = () => {
-        const canvas = document.createElement("canvas");
-        const maxW = 640;
-        const scale = Math.min(1, maxW / img.width);
-        canvas.width = img.width * scale;
-        canvas.height = img.height * scale;
-        canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
-        onDone(canvas.toDataURL("image/jpeg", 0.75));
-      };
-      img.src = reader.result;
-    };
-    reader.readAsDataURL(file);
-  }
-
-  function handlePhotoUpload(id, input, kind, idx) {
-    const file = input.files?.[0];
-    if (!file) return;
-    compressImage(file, compressed => {
-      const p = products.find(x => x.id === id);
-      if (!p) return;
-      if (kind === "size" && p.sizes[idx]) {
-        p.sizes[idx].photo = compressed;
-      } else if (kind === "color" && p.colors[idx]) {
-        p.colors[idx].photo = compressed;
-      } else {
-        p.photo = compressed;
-      }
-      saveProducts();
-      renderCatalog();
-      renderAdminList();
-      showToast("Foto guardada");
-    });
-  }
-
-  function updateSizePrice(id, idx, val) {
-    const p = products.find(x => x.id === id);
-    if (!p || !p.sizes[idx]) return;
-    p.sizes[idx].price = Number(String(val || "0").replace(/\D/g, "")) || 0;
-    saveProducts();
-    renderCatalog();
-  }
-
-  function addSizeToProduct(id) {
-    const p = products.find(x => x.id === id);
-    if (!p) return;
-    const label = prompt("Nombre del nuevo tamaño (ej: Grande 18 cm):");
-    if (!label || !label.trim()) return;
-    const priceRaw = prompt("Precio para ese tamaño (ej: 12000):");
-    const price = Number(String(priceRaw || "0").replace(/\D/g, "")) || 0;
-    p.sizes.push({ label: label.trim(), price, photo: "" });
-    saveProducts();
-    renderCatalog();
-    renderAdminList();
-    showToast("Tamaño agregado");
-  }
-
-  function addColorToProduct(id) {
-    const p = products.find(x => x.id === id);
-    if (!p) return;
-    const label = prompt("Nombre del color (ej: Dorado (+500) o Verde):");
-    if (!label || !label.trim()) return;
-    p.colors.push({ label: label.trim(), photo: "" });
-    saveProducts();
-    renderCatalog();
-    renderAdminList();
-    showToast("Color agregado");
-  }
-
-  function deleteProduct(id) {
-    products = products.filter(p => p.id !== id);
-    saveProducts();
-    renderCategories();
-    renderCatalog();
-    renderAdminList();
-    showToast("Producto eliminado");
-  }
-
-  function renderAdminList() {
-    const wrap = document.getElementById("admin-list");
-    wrap.innerHTML = products.map(p => `
-      <div class="admin-box">
-        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
-          <div>
-            <strong>${p.name}</strong> <span style="font-size:0.78rem; color:var(--muted);">(${p.category})</span>
-          </div>
-          <div style="display:flex; gap:6px; flex-wrap:wrap;">
-            <label class="btn-ghost btn-sm" style="cursor:pointer;">
-              📷 Foto principal
-              <input type="file" accept="image/*" style="display:none;" onchange="handlePhotoUpload('${p.id}', this, 'main', 0)" />
-            </label>
-            <button class="btn-ghost btn-sm" onclick="addSizeToProduct('${p.id}')">+ Tamaño</button>
-            <button class="btn-ghost btn-sm" onclick="addColorToProduct('${p.id}')">+ Color</button>
-            <button class="btn-ghost btn-sm" onclick="deleteProduct('${p.id}')">🗑️</button>
-          </div>
-        </div>
-
-        <div style="display:flex; flex-direction:column; gap:6px; margin-top:4px;">
-          <span class="variant-label">Tamaños, precios y fotos por tamaño</span>
-          ${p.sizes.map((s, idx) => `
-            <div class="var-row">
-              <div style="display:flex; align-items:center; gap:8px;">
-                ${s.photo ? `<img src="${s.photo}" class="var-thumb" alt="${s.label}" />` : ""}
-                <strong>${s.label}</strong>
-              </div>
-              <div style="display:flex; align-items:center; gap:6px;">
-                <input type="number" style="width:100px; padding:4px 8px;" value="${s.price}" onchange="updateSizePrice('${p.id}', ${idx}, this.value)" />
-                <label class="btn-ghost btn-sm" style="cursor:pointer;">
-                  📷 Foto tamaño
-                  <input type="file" accept="image/*" style="display:none;" onchange="handlePhotoUpload('${p.id}', this, 'size', ${idx})" />
-                </label>
-              </div>
-            </div>
-          `).join("")}
-        </div>
-
-        <div style="display:flex; flex-direction:column; gap:6px; margin-top:4px;">
-          <span class="variant-label">Colores y fotos por color</span>
-          ${p.colors.map((c, idx) => `
-            <div class="var-row">
-              <div style="display:flex; align-items:center; gap:8px;">
-                ${c.photo ? `<img src="${c.photo}" class="var-thumb" alt="${c.label}" />` : `<span class="color-dot" style="background:${getColorHex(c.label)}"></span>`}
-                <strong>${c.label}</strong>
-              </div>
-              <label class="btn-ghost btn-sm" style="cursor:pointer;">
-                📷 Foto color
-                <input type="file" accept="image/*" style="display:none;" onchange="handlePhotoUpload('${p.id}', this, 'color', ${idx})" />
-              </label>
-            </div>
-          `).join("")}
-        </div>
-      </div>
-    `).join("");
-  }
-
+  // Init
   document.getElementById("footer-wa").href = `https://wa.me/${waConfig.number}`;
   document.getElementById("footer-wa").textContent = `WhatsApp: +${waConfig.number}`;
-  renderCategories();
-  renderCatalog();
   updateCartBadge();
+  syncFromGoogleSheets(false);
 </script>
 </body>
 </html>
