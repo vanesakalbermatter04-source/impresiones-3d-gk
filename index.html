@@ -205,11 +205,6 @@
       padding: 0 16px;
       font-size: 0.78rem;
       color: var(--muted);
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 8px;
     }
 
     .grid {
@@ -398,10 +393,10 @@
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: 12px;
-      padding: 12px;
+      padding: 14px;
       display: flex;
       flex-direction: column;
-      gap: 8px;
+      gap: 10px;
     }
 
     .form-grid {
@@ -461,7 +456,7 @@
       </div>
     </div>
     <div class="header-actions">
-      <button class="btn-ghost" onclick="syncFromGoogleSheets(true)">🔄 Actualizar</button>
+      <button class="btn-ghost" onclick="syncFromAppsScript(true)">🔄 Actualizar</button>
       <button class="btn-ghost" onclick="openAdmin()">🔒 Admin</button>
       <button class="btn-accent" onclick="openCart()">🛒 Pedido (<span id="top-count">0</span>)</button>
     </div>
@@ -482,7 +477,7 @@
 </section>
 
 <div class="status-bar">
-  <span id="sync-status">Cargando catálogo desde Google Sheets...</span>
+  <span id="sync-status">Cargando catálogo...</span>
 </div>
 
 <main class="grid" id="catalog"></main>
@@ -520,46 +515,88 @@
   <div class="drawer wide">
     <div class="drawer-head">
       <div>
-        <h3>⚙️ Configuración de Catálogo y WhatsApp</h3>
-        <p style="font-size:0.78rem; color:var(--muted);">Los productos se leen en vivo desde Google Sheets para todos los usuarios.</p>
+        <h3>🎨 Panel visual de carga — Impresiones 3d GK</h3>
+        <p style="font-size:0.78rem; color:var(--muted);">Carga y edita productos desde este formulario sin tocar Excel ni código.</p>
       </div>
       <button class="btn-ghost btn-sm" onclick="closeAdmin()">✕</button>
     </div>
 
     <div class="admin-box">
-      <strong>📊 Enlace CSV de Google Sheets</strong>
-      <input type="text" id="sheets-url" />
+      <strong>➕ Cargar producto nuevo</strong>
+      <div class="form-grid">
+        <div>
+          <label class="variant-label">Nombre del producto</label>
+          <input type="text" id="adm-name" placeholder="Ej: Maceta Gatito" />
+        </div>
+        <div>
+          <label class="variant-label">Categoría</label>
+          <input type="text" id="adm-cat" placeholder="Ej: Deco y Hogar" />
+        </div>
+      </div>
+
+      <div>
+        <label class="variant-label">Descripción y medidas</label>
+        <input type="text" id="adm-desc" placeholder="Ej: Ideal suculentas, impreso en PLA" />
+      </div>
+
+      <div class="form-grid">
+        <div>
+          <label class="variant-label">Tamaños y precios (separados por coma)</label>
+          <input type="text" id="adm-sizes" placeholder="Chico (8 cm): 5500, Grande (14 cm): 10500" />
+        </div>
+        <div>
+          <label class="variant-label">Colores (separados por coma)</label>
+          <input type="text" id="adm-colors" placeholder="Blanco, Rosa Pastel, Dorado (+700)" />
+        </div>
+      </div>
+
+      <div class="form-grid">
+        <div>
+          <label class="variant-label">Enlace de foto (opcional)</label>
+          <input type="text" id="adm-photo-url" placeholder="https://..." />
+        </div>
+        <div>
+          <label class="variant-label">O elegir imagen desde el dispositivo</label>
+          <input type="file" id="adm-photo-file" accept="image/*" onchange="handleAdminFile(this)" />
+        </div>
+      </div>
+
       <div style="display:flex; gap:8px; flex-wrap:wrap;">
-        <button class="btn-accent btn-sm" onclick="saveSheetsUrl()">Guardar y sincronizar ahora</button>
-        <button class="btn-ghost btn-sm" onclick="resetSheetsUrl()">Restaurar enlace original</button>
-      </div>
-      <p style="font-size:0.76rem; color:var(--muted);">
-        Columnas en Sheets: <code>id</code>, <code>nombre</code>, <code>categoria</code>, <code>descripcion</code>, <code>foto</code>, <code>tamanos</code> (ej: <code>Chico: 5500; Grande: 9000</code>), <code>colores</code> (ej: <code>Blanco, Dorado (+500)</code>), <code>activo</code> (<code>SI</code>/<code>NO</code>).
-      </p>
-    </div>
-
-    <div class="admin-box">
-      <strong>🔒 Clave de acceso al panel</strong>
-      <div class="form-grid">
-        <input type="password" id="admin-pin-input" placeholder="Nueva clave (mín. 4 caracteres)" />
-        <button class="btn-ghost btn-sm" onclick="saveAdminPin()">Actualizar clave</button>
+        <button class="btn-accent" onclick="saveProductFromVisualForm()">💾 Guardar producto</button>
+        <button class="btn-ghost" onclick="resetVisualForm()">Limpiar campos</button>
       </div>
     </div>
 
     <div class="admin-box">
-      <strong>📲 Configuración de WhatsApp</strong>
-      <div class="form-grid">
+      <strong>📦 Productos cargados</strong>
+      <div id="admin-products-list" style="display:flex; flex-direction:column; gap:8px;"></div>
+    </div>
+
+    <details class="admin-box">
+      <summary style="cursor:pointer; font-weight:700; font-size:0.88rem;">⚙️ Conexión Apps Script, WhatsApp y clave</summary>
+      <div style="display:flex; flex-direction:column; gap:10px; margin-top:10px;">
         <div>
-          <label class="variant-label">Número (código país + área + número)</label>
-          <input type="text" id="wa-number" value="5493408684067" />
+          <label class="variant-label">URL Web App de Google Apps Script (.../exec)</label>
+          <input type="text" id="script-url" />
+          <button class="btn-ghost btn-sm" style="margin-top:6px; width:fit-content;" onclick="saveScriptUrl()">Guardar URL de Script</button>
         </div>
-        <div>
-          <label class="variant-label">Nombre visible</label>
-          <input type="text" id="wa-label" value="Impresiones 3d GK" />
+        <div class="form-grid">
+          <div>
+            <label class="variant-label">Número de WhatsApp</label>
+            <input type="text" id="wa-number" />
+          </div>
+          <div>
+            <label class="variant-label">Nombre en WhatsApp</label>
+            <input type="text" id="wa-label" />
+          </div>
+        </div>
+        <button class="btn-ghost btn-sm" style="width:fit-content;" onclick="saveWhatsAppConfig()">Guardar WhatsApp</button>
+        <div class="form-grid">
+          <input type="password" id="admin-pin-input" placeholder="Nueva clave (mín. 4 caracteres)" />
+          <button class="btn-ghost btn-sm" onclick="saveAdminPin()">Actualizar clave</button>
         </div>
       </div>
-      <button class="btn-accent btn-sm" style="width:fit-content;" onclick="saveWhatsAppConfig()">Guardar WhatsApp</button>
-    </div>
+    </details>
   </div>
 </div>
 
@@ -573,7 +610,7 @@
 <div class="toast" id="toast"></div>
 
 <script>
-  const DEFAULT_SHEETS_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vRVnqdLB6m0Yt2kPCYyCQZezJXQlcZ9QCDJZhsPZHjdDNEu-5umGO5y8_B4scmq5Nc9ierrKDd9k_kn/pub?gid=0&single=true&output=csv";
+  const DEFAULT_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxMJ0CLfHazRD4ubw2ZFUKWx1J8PS8hGQVrdHFkv_NZxYIfQzhlyk5Uxx-RJVVjabCvTw/exec";
   const DEFAULT_WA = { number: "5493408684067", label: "Impresiones 3d GK" };
   const DEFAULT_ADMIN_PIN = "2026";
 
@@ -634,7 +671,7 @@
     }
   ];
 
-  let sheetsUrl = localStorage.getItem("gk3d_sheets_url") || DEFAULT_SHEETS_CSV_URL;
+  let scriptUrl = localStorage.getItem("gk3d_script_url") || DEFAULT_SCRIPT_URL;
   let waConfig = (() => {
     try {
       const p = JSON.parse(localStorage.getItem("gk3d_wa") || "null");
@@ -644,7 +681,17 @@
   })();
   let adminPin = localStorage.getItem("gk3d_admin_pin") || DEFAULT_ADMIN_PIN;
   let isAdminUnlocked = false;
-  let products = [...FALLBACK_PRODUCTS];
+  let uploadedPhotoData = "";
+
+  function loadLocalProducts() {
+    try {
+      const p = JSON.parse(localStorage.getItem("gk3d_products") || "null");
+      if (Array.isArray(p) && p.length) return p;
+    } catch (e) {}
+    return [...FALLBACK_PRODUCTS];
+  }
+
+  let products = loadLocalProducts();
   let selectedCategory = "Todos";
   let cart = [];
 
@@ -662,58 +709,21 @@
   function normalizeImageUrl(url) {
     const clean = String(url || "").trim();
     if (!clean) return "";
-    // Convierte enlaces compartidos de Google Drive a enlace directo de imagen
-    const driveFileMatch = clean.match(/drive\.google\.com\/file\/d\/([^/]+)/);
-    if (driveFileMatch) return `https://drive.google.com/thumbnail?id=${driveFileMatch[1]}&sz=w1000`;
-    const driveOpenMatch = clean.match(/drive\.google\.com\/open\?id=([^&]+)/);
-    if (driveOpenMatch) return `https://drive.google.com/thumbnail?id=${driveOpenMatch[1]}&sz=w1000`;
+    const driveFile = clean.match(/drive\.google\.com\/file\/d\/([^/]+)/);
+    if (driveFile) return `https://drive.google.com/thumbnail?id=${driveFile[1]}&sz=w1000`;
+    const driveOpen = clean.match(/drive\.google\.com\/open\?id=([^&]+)/);
+    if (driveOpen) return `https://drive.google.com/thumbnail?id=${driveOpen[1]}&sz=w1000`;
     return clean;
   }
 
-  function parseCSV(text) {
-    const rows = [];
-    let row = [];
-    let cur = "";
-    let inQuotes = false;
-
-    for (let i = 0; i < text.length; i++) {
-      const ch = text[i];
-      const next = text[i + 1];
-      if (ch === '"' && inQuotes && next === '"') {
-        cur += '"';
-        i++;
-      } else if (ch === '"') {
-        inQuotes = !inQuotes;
-      } else if (ch === "," && !inQuotes) {
-        row.push(cur);
-        cur = "";
-      } else if ((ch === "\n" || ch === "\r") && !inQuotes) {
-        if (ch === "\r" && next === "\n") i++;
-        row.push(cur);
-        if (row.some(cell => cell.trim() !== "")) rows.push(row);
-        row = [];
-        cur = "";
-      } else {
-        cur += ch;
-      }
+  function parseSizes(raw) {
+    if (Array.isArray(raw) && raw.length) {
+      return raw.map(s => ({
+        label: s.label || "Estándar",
+        price: Number(s.price || 0),
+        photo: normalizeImageUrl(s.photo || "")
+      }));
     }
-    if (cur.length > 0 || row.length > 0) {
-      row.push(cur);
-      if (row.some(cell => cell.trim() !== "")) rows.push(row);
-    }
-    return rows;
-  }
-
-  function normalizeHeader(h) {
-    return String(h || "")
-      .trim()
-      .toLowerCase()
-      .normalize("NFD")
-      .replace(/[\u0300-\u036f]/g, "")
-      .replace(/ñ/g, "n");
-  }
-
-  function parseSizesCell(raw) {
     const text = String(raw || "").trim();
     if (!text) return [{ label: "Estándar", price: 0, photo: "" }];
     const sep = text.includes(";") ? ";" : ",";
@@ -723,81 +733,78 @@
       if (colonIdx === -1) {
         return { label: left.trim() || "Estándar", price: 0, photo: normalizeImageUrl(photoPart) };
       }
-      const label = left.slice(0, colonIdx).trim() || "Estándar";
-      const price = Number(left.slice(colonIdx + 1).replace(/\D/g, "")) || 0;
-      return { label, price, photo: normalizeImageUrl(photoPart) };
+      return {
+        label: left.slice(0, colonIdx).trim() || "Estándar",
+        price: Number(left.slice(colonIdx + 1).replace(/\D/g, "")) || 0,
+        photo: normalizeImageUrl(photoPart)
+      };
     }).filter(s => s.label);
   }
 
-  function parseColorsCell(raw) {
+  function parseColors(raw) {
+    if (Array.isArray(raw) && raw.length) {
+      return raw.map(c => typeof c === "string"
+        ? { label: c, photo: "" }
+        : { label: c.label || "A elección", photo: normalizeImageUrl(c.photo || "") });
+    }
     const text = String(raw || "").trim();
     if (!text) return [{ label: "A elección", photo: "" }];
     const sep = text.includes(";") ? ";" : ",";
     return text.split(sep).map(part => {
-      const [labelPart, photoPart] = part.split("|");
-      return {
-        label: (labelPart || "").trim(),
-        photo: normalizeImageUrl(photoPart)
-      };
+      const [l, ph] = part.split("|");
+      return { label: (l || "").trim(), photo: normalizeImageUrl(ph) };
     }).filter(c => c.label);
   }
 
-  async function syncFromGoogleSheets(manual = false) {
+  function normalizeProductItem(item, i) {
+    return {
+      id: item.id || ("prod-" + (i + 1)),
+      name: item.name || item.nombre || "Producto",
+      category: item.category || item.categoria || "General",
+      description: item.description || item.descripcion || "",
+      photo: normalizeImageUrl(item.photo || item.foto || item.imagen || ""),
+      sizes: parseSizes(item.sizes || item.tamanos || item.price),
+      colors: parseColors(item.colors || item.colores)
+    };
+  }
+
+  async function syncFromAppsScript(manual = false) {
     const statusEl = document.getElementById("sync-status");
-    statusEl.textContent = "Sincronizando catálogo con Google Sheets...";
-    try {
-      const cacheBuster = (sheetsUrl.includes("?") ? "&" : "?") + "_t=" + Date.now();
-      const res = await fetch(sheetsUrl + cacheBuster);
-      if (!res.ok) throw new Error("HTTP " + res.status);
-      const csvText = await res.text();
-      const rows = parseCSV(csvText);
-
-      if (rows.length < 2) {
-        products = [...FALLBACK_PRODUCTS];
-        statusEl.textContent = "Planilla sin filas cargadas aún (mostrando catálogo de ejemplo).";
-        renderCategories();
-        renderCatalog();
-        return;
-      }
-
-      const headers = rows[0].map(normalizeHeader);
-      const idx = name => headers.indexOf(name);
-
-      const loaded = rows.slice(1).map((r, rIdx) => {
-        const get = col => (idx(col) >= 0 ? (r[idx(col)] || "").trim() : "");
-        const activo = get("activo").toUpperCase();
-        if (activo === "NO" || activo === "FALSE" || activo === "0") return null;
-
-        const name = get("nombre") || get("producto");
-        if (!name) return null;
-
-        return {
-          id: get("id") || ("sheet-" + (rIdx + 1)),
-          name,
-          category: get("categoria") || "General",
-          description: get("descripcion"),
-          photo: normalizeImageUrl(get("foto") || get("imagen")),
-          sizes: parseSizesCell(get("tamanos") || get("precio")),
-          colors: parseColorsCell(get("colores"))
-        };
-      }).filter(Boolean);
-
-      if (loaded.length > 0) {
-        products = loaded;
-        statusEl.textContent = `Catálogo sincronizado (${loaded.length} productos activos)`;
-        if (manual) showToast("Catálogo actualizado desde Google Sheets");
-      } else {
-        products = [...FALLBACK_PRODUCTS];
-        statusEl.textContent = "No hay productos activos en la planilla (mostrando ejemplo).";
-      }
-    } catch (err) {
-      products = [...FALLBACK_PRODUCTS];
-      statusEl.textContent = "No se pudo leer Google Sheets ahora (mostrando catálogo local).";
-      if (manual) showToast("Error al leer Google Sheets");
+    if (!scriptUrl) {
+      statusEl.textContent = "Mostrando catálogo local.";
+      renderCategories();
+      renderCatalog();
+      return;
     }
-
+    statusEl.textContent = "Sincronizando catálogo...";
+    try {
+      const sep = scriptUrl.includes("?") ? "&" : "?";
+      const res = await fetch(`${scriptUrl}${sep}_t=${Date.now()}`);
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      const data = await res.json();
+      const rawList = Array.isArray(data) ? data : (Array.isArray(data.products) ? data.products : []);
+      products = rawList.map(normalizeProductItem);
+      localStorage.setItem("gk3d_products", JSON.stringify(products));
+      statusEl.textContent = `Catálogo sincronizado (${products.length} productos)`;
+      if (manual) showToast("Catálogo actualizado");
+    } catch (e) {
+      statusEl.textContent = "Mostrando catálogo disponible (sin conexión nueva al script).";
+      if (manual) showToast("No se pudo consultar el script en este momento");
+    }
     renderCategories();
     renderCatalog();
+  }
+
+  async function pushActionToScript(payload) {
+    if (!scriptUrl) return;
+    try {
+      await fetch(scriptUrl, {
+        method: "POST",
+        mode: "no-cors",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+    } catch (e) {}
   }
 
   function parseColorSurcharge(colorStr) {
@@ -834,8 +841,7 @@
   function renderCategories() {
     const cats = ["Todos", ...new Set(products.map(p => p.category).filter(Boolean))];
     if (!cats.includes(selectedCategory)) selectedCategory = "Todos";
-    const wrap = document.getElementById("categories");
-    wrap.innerHTML = cats.map(c =>
+    document.getElementById("categories").innerHTML = cats.map(c =>
       `<button class="cat-pill ${c === selectedCategory ? "active" : ""}" onclick="selectCat('${c.replace(/'/g, "\\'")}')">${c}</button>`
     ).join("");
   }
@@ -864,8 +870,7 @@
       const st = initSelection(p);
       const sizeObj = p.sizes[st.sizeIdx] || p.sizes[0];
       const colorObj = p.colors[st.colorIdx] || p.colors[0];
-      const surcharge = parseColorSurcharge(colorObj.label);
-      const unitPrice = Number(sizeObj.price || 0) + surcharge;
+      const unitPrice = Number(sizeObj.price || 0) + parseColorSurcharge(colorObj.label);
       const activePhoto = getActivePhoto(p, st);
 
       return `
@@ -1067,8 +1072,7 @@
     const cleanNum = (waConfig.number || "").replace(/\D/g, "");
     if (!cleanNum) return showToast("Configurá el número de WhatsApp en Admin");
     const msg = buildOrderMessage();
-    const url = `https://wa.me/${cleanNum}?text=${encodeURIComponent(msg)}`;
-    window.open(url, "_blank", "noopener");
+    window.open(`https://wa.me/${cleanNum}?text=${encodeURIComponent(msg)}`, "_blank", "noopener");
   }
 
   function copyOrderText() {
@@ -1087,10 +1091,11 @@
       }
       isAdminUnlocked = true;
     }
-    document.getElementById("sheets-url").value = sheetsUrl;
+    document.getElementById("script-url").value = scriptUrl;
     document.getElementById("wa-number").value = waConfig.number;
     document.getElementById("wa-label").value = waConfig.label;
     document.getElementById("admin-pin-input").value = "";
+    renderAdminProductsList();
     document.getElementById("admin-overlay").classList.add("open");
   }
 
@@ -1099,28 +1104,103 @@
     document.getElementById("admin-overlay").classList.remove("open");
   }
 
-  function saveSheetsUrl() {
-    const val = (document.getElementById("sheets-url").value || "").trim();
-    if (!val) return showToast("Pegá un enlace CSV válido");
-    sheetsUrl = val;
-    localStorage.setItem("gk3d_sheets_url", sheetsUrl);
-    syncFromGoogleSheets(true);
+  function handleAdminFile(input) {
+    const file = input.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const canvas = document.createElement("canvas");
+        const maxW = 600;
+        const scale = Math.min(1, maxW / img.width);
+        canvas.width = img.width * scale;
+        canvas.height = img.height * scale;
+        canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+        uploadedPhotoData = canvas.toDataURL("image/jpeg", 0.75);
+        showToast("Imagen lista para guardar");
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
   }
 
-  function resetSheetsUrl() {
-    sheetsUrl = DEFAULT_SHEETS_CSV_URL;
-    localStorage.removeItem("gk3d_sheets_url");
-    document.getElementById("sheets-url").value = sheetsUrl;
-    syncFromGoogleSheets(true);
+  function resetVisualForm() {
+    document.getElementById("adm-name").value = "";
+    document.getElementById("adm-cat").value = "";
+    document.getElementById("adm-desc").value = "";
+    document.getElementById("adm-sizes").value = "";
+    document.getElementById("adm-colors").value = "";
+    document.getElementById("adm-photo-url").value = "";
+    document.getElementById("adm-photo-file").value = "";
+    uploadedPhotoData = "";
   }
 
-  function saveAdminPin() {
-    const nextPin = (document.getElementById("admin-pin-input").value || "").trim();
-    if (nextPin.length < 4) return showToast("Usá al menos 4 caracteres");
-    adminPin = nextPin;
-    localStorage.setItem("gk3d_admin_pin", adminPin);
-    document.getElementById("admin-pin-input").value = "";
-    showToast("Clave actualizada");
+  async function saveProductFromVisualForm() {
+    const name = document.getElementById("adm-name").value.trim();
+    if (!name) return showToast("Escribí el nombre del producto");
+
+    const category = document.getElementById("adm-cat").value.trim() || "General";
+    const description = document.getElementById("adm-desc").value.trim();
+    const sizes = parseSizes(document.getElementById("adm-sizes").value.trim() || "Estándar: 3000");
+    const colors = parseColors(document.getElementById("adm-colors").value.trim() || "A elección");
+    const photoUrl = normalizeImageUrl(document.getElementById("adm-photo-url").value.trim());
+    const finalPhoto = photoUrl || uploadedPhotoData || "";
+
+    const newProd = {
+      id: "prod-" + Date.now(),
+      name,
+      category,
+      description,
+      photo: finalPhoto,
+      sizes,
+      colors
+    };
+
+    products.unshift(newProd);
+    localStorage.setItem("gk3d_products", JSON.stringify(products));
+    await pushActionToScript({ action: "upsert", product: newProd });
+
+    resetVisualForm();
+    renderCategories();
+    renderCatalog();
+    renderAdminProductsList();
+    showToast("Producto guardado");
+  }
+
+  async function deleteAdminProduct(id) {
+    products = products.filter(p => p.id !== id);
+    localStorage.setItem("gk3d_products", JSON.stringify(products));
+    await pushActionToScript({ action: "delete", id });
+    renderCategories();
+    renderCatalog();
+    renderAdminProductsList();
+    showToast("Producto eliminado");
+  }
+
+  function renderAdminProductsList() {
+    const wrap = document.getElementById("admin-products-list");
+    if (!products.length) {
+      wrap.innerHTML = `<p style="font-size:0.82rem; color:var(--muted);">No hay productos cargados.</p>`;
+      return;
+    }
+    wrap.innerHTML = products.map(p => `
+      <div class="cart-item" style="flex-direction:row; justify-content:space-between; align-items:center;">
+        <div>
+          <strong>${p.name}</strong>
+          <div style="font-size:0.78rem; color:var(--muted);">${p.category} · ${p.sizes.length} tamaño(s)</div>
+        </div>
+        <button class="btn-ghost btn-sm" onclick="deleteAdminProduct('${p.id}')">🗑️</button>
+      </div>
+    `).join("");
+  }
+
+  function saveScriptUrl() {
+    const val = (document.getElementById("script-url").value || "").trim();
+    if (!val) return showToast("Ingresá una URL válida");
+    scriptUrl = val;
+    localStorage.setItem("gk3d_script_url", scriptUrl);
+    syncFromAppsScript(true);
   }
 
   function saveWhatsAppConfig() {
@@ -1134,11 +1214,19 @@
     showToast("WhatsApp actualizado");
   }
 
-  // Init
+  function saveAdminPin() {
+    const nextPin = (document.getElementById("admin-pin-input").value || "").trim();
+    if (nextPin.length < 4) return showToast("Usá al menos 4 caracteres");
+    adminPin = nextPin;
+    localStorage.setItem("gk3d_admin_pin", adminPin);
+    document.getElementById("admin-pin-input").value = "";
+    showToast("Clave actualizada");
+  }
+
   document.getElementById("footer-wa").href = `https://wa.me/${waConfig.number}`;
   document.getElementById("footer-wa").textContent = `WhatsApp: +${waConfig.number}`;
   updateCartBadge();
-  syncFromGoogleSheets(false);
+  syncFromAppsScript(false);
 </script>
 </body>
 </html>
