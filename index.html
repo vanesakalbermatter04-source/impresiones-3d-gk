@@ -672,8 +672,31 @@
     }
   ];
 
-  let products = JSON.parse(localStorage.getItem("gk3d_products") || "null") || DEFAULT_PRODUCTS;
-  let waConfig = JSON.parse(localStorage.getItem("gk3d_wa") || "null") || DEFAULT_WA;
+  function loadInitialProducts() {
+    try {
+      const parsed = JSON.parse(localStorage.getItem("gk3d_products") || "null");
+      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+    } catch (e) {
+      // Si el almacenamiento está corrupto, usamos los productos iniciales
+    }
+    return DEFAULT_PRODUCTS.map(p => ({ ...p }));
+  }
+
+  function loadInitialWa() {
+    try {
+      const parsed = JSON.parse(localStorage.getItem("gk3d_wa") || "null");
+      if (parsed && typeof parsed === "object" && parsed.number) {
+        return {
+          number: String(parsed.number).replace(/\D/g, "") || DEFAULT_WA.number,
+          label: String(parsed.label || DEFAULT_WA.label).trim() || DEFAULT_WA.label
+        };
+      }
+    } catch (e) {}
+    return { ...DEFAULT_WA };
+  }
+
+  let products = loadInitialProducts();
+  let waConfig = loadInitialWa();
   let adminPin = localStorage.getItem("gk3d_admin_pin") || DEFAULT_ADMIN_PIN;
   let isAdminUnlocked = false;
   let selectedCategory = "Todos";
@@ -714,7 +737,11 @@
   }
 
   function saveProducts() {
-    localStorage.setItem("gk3d_products", JSON.stringify(products));
+    try {
+      localStorage.setItem("gk3d_products", JSON.stringify(products));
+    } catch (e) {
+      showToast("No se pudo guardar en el navegador");
+    }
   }
 
   function renderCategories() {
@@ -747,7 +774,8 @@
 
     grid.innerHTML = list.map(p => {
       const st = initSelection(p);
-      const sizeObj = p.sizes[st.sizeIdx] || p.sizes[0] || { label: "Estándar", price: 0 };
+      const sizes = Array.isArray(p.sizes) && p.sizes.length ? p.sizes : [{ label: "Estándar", price: 0 }];
+      const sizeObj = sizes[st.sizeIdx] || sizes[0];
       const surcharge = parseColorSurcharge(st.color);
       const unitPrice = Number(sizeObj.price || 0) + surcharge;
 
@@ -771,7 +799,7 @@
               <div>
                 <span class="variant-label">Tamaño / Opción</span>
                 <div class="pills">
-                  ${p.sizes.map((s, idx) => `
+                  ${sizes.map((s, idx) => `
                     <button type="button" class="opt-pill ${idx === st.sizeIdx ? "selected" : ""}" onclick="pickSize('${p.id}',${idx})">
                       ${s.label} ·${formatMoney(s.price)}
                     </button>
@@ -829,7 +857,8 @@
     const p = products.find(x => x.id === id);
     if (!p) return;
     const st = initSelection(p);
-    const sizeObj = p.sizes[st.sizeIdx] || p.sizes[0] || { label: "Estándar", price: 0 };
+    const sizes = Array.isArray(p.sizes) && p.sizes.length ? p.sizes : [{ label: "Estándar", price: 0 }];
+    const sizeObj = sizes[st.sizeIdx] || sizes[0];
     const unitPrice = Number(sizeObj.price || 0) + parseColorSurcharge(st.color);
     const cleanNote = st.note.trim();
 
@@ -866,9 +895,4 @@
     document.getElementById("top-count").textContent = count;
     document.getElementById("float-count").textContent = count;
     document.getElementById("float-total").textContent = formatMoney(total);
-    document.getElementById("floating-cart").style.display = count > 0 ? "flex" : "none";
-  }
-
-  function openCart() {
-    renderCart();
-    document.getElement
+    document.getElementById("floating-
