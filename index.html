@@ -31,7 +31,6 @@
       padding-bottom: 90px;
     }
 
-    /* Header */
     header {
       position: sticky;
       top: 0;
@@ -127,7 +126,6 @@
 
     .btn-sm { padding: 6px 10px; font-size: 0.8rem; border-radius: 8px; }
 
-    /* Hero */
     .hero {
       max-width: 1120px;
       margin: 18px auto 0;
@@ -159,7 +157,6 @@
     .hero-card h2 { font-size: 1.4rem; line-height: 1.25; }
     .hero-card p { color: #E5E7EB; font-size: 0.92rem; max-width: 680px; }
 
-    /* Controls */
     .controls {
       max-width: 1120px;
       margin: 18px auto 8px;
@@ -202,7 +199,6 @@
       border-color: var(--ink);
     }
 
-    /* Grid */
     .grid {
       max-width: 1120px;
       margin: 12px auto 0;
@@ -324,7 +320,6 @@
       background: var(--bg);
     }
 
-    /* Floating Cart Bar */
     .floating-cart {
       position: fixed;
       bottom: 16px;
@@ -343,7 +338,6 @@
       border: 1px solid rgba(200,157,84,0.45);
     }
 
-    /* Drawer / Modal */
     .overlay {
       position: fixed;
       inset: 0;
@@ -482,7 +476,6 @@
   <span style="background:var(--accent); color:#fff; padding:5px 12px; border-radius:999px; font-size:0.8rem;">Ver pedido</span>
 </div>
 
-<!-- Drawer Carrito -->
 <div class="overlay" id="cart-overlay" onclick="if(event.target===this) closeCart()">
   <div class="drawer">
     <div class="drawer-head">
@@ -505,7 +498,6 @@
   </div>
 </div>
 
-<!-- Modal Admin / Fotos / WhatsApp -->
 <div class="overlay" id="admin-overlay" onclick="if(event.target===this) closeAdmin()">
   <div class="drawer wide">
     <div class="drawer-head">
@@ -676,9 +668,7 @@
     try {
       const parsed = JSON.parse(localStorage.getItem("gk3d_products") || "null");
       if (Array.isArray(parsed) && parsed.length > 0) return parsed;
-    } catch (e) {
-      // Si el almacenamiento está corrupto, usamos los productos iniciales
-    }
+    } catch (e) {}
     return DEFAULT_PRODUCTS.map(p => ({ ...p }));
   }
 
@@ -715,12 +705,12 @@
   }
 
   function parseColorSurcharge(colorStr) {
-    const match = colorStr.match(/\(\+(\d+)\)/);
+    const match = String(colorStr || "").match(/\(\+(\d+)\)/);
     return match ? Number(match[1]) : 0;
   }
 
   function getColorHex(colorStr) {
-    const clean = colorStr.replace(/\(\+\d+\)/, "").trim().toLowerCase();
+    const clean = String(colorStr || "").replace(/\(\+\d+\)/, "").trim().toLowerCase();
     return COLOR_MAP[clean] || "#9CA3AF";
   }
 
@@ -800,8 +790,8 @@
                 <span class="variant-label">Tamaño / Opción</span>
                 <div class="pills">
                   ${sizes.map((s, idx) => `
-                    <button type="button" class="opt-pill ${idx === st.sizeIdx ? "selected" : ""}" onclick="pickSize('${p.id}',${idx})">
-                      ${s.label} ·${formatMoney(s.price)}
+                    <button type="button" class="opt-pill ${idx === st.sizeIdx ? "selected" : ""}" onclick="pickSize('${p.id}', ${idx})">
+                      ${s.label} · ${formatMoney(s.price)}
                     </button>
                   `).join("")}
                 </div>
@@ -895,4 +885,234 @@
     document.getElementById("top-count").textContent = count;
     document.getElementById("float-count").textContent = count;
     document.getElementById("float-total").textContent = formatMoney(total);
-    document.getElementById("floating-
+    document.getElementById("floating-cart").style.display = count > 0 ? "flex" : "none";
+  }
+
+  function openCart() {
+    renderCart();
+    document.getElementById("cart-overlay").classList.add("open");
+  }
+
+  function closeCart() {
+    document.getElementById("cart-overlay").classList.remove("open");
+  }
+
+  function changeQty(index, delta) {
+    cart[index].qty += delta;
+    if (cart[index].qty <= 0) cart.splice(index, 1);
+    updateCartBadge();
+    renderCart();
+  }
+
+  function renderCart() {
+    const wrap = document.getElementById("cart-items");
+    const total = cart.reduce((acc, i) => acc + i.qty * i.unitPrice, 0);
+    document.getElementById("cart-total").textContent = formatMoney(total);
+
+    if (!cart.length) {
+      wrap.innerHTML = `<p style="color:var(--muted);">Todavía no agregaste productos al pedido.</p>`;
+      return;
+    }
+
+    wrap.innerHTML = cart.map((item, idx) => `
+      <div class="cart-item">
+        <div style="display:flex; justify-content:space-between; gap:8px;">
+          <strong>${item.name}</strong>
+          <strong>${formatMoney(item.qty * item.unitPrice)}</strong>
+        </div>
+        <div style="font-size:0.8rem; color:var(--muted);">
+          Tamaño: ${item.sizeLabel} · Color: ${item.color}
+        </div>
+        ${item.note ? `<div style="font-size:0.8rem; color:var(--sage);">✏️ ${item.note}</div>` : ""}
+        <div style="display:flex; gap:8px; align-items:center; margin-top:4px;">
+          <button class="btn-ghost btn-sm" onclick="changeQty(${idx}, -1)">-</button>
+          <span style="font-size:0.85rem; font-weight:700;">${item.qty}</span>
+          <button class="btn-ghost btn-sm" onclick="changeQty(${idx}, 1)">+</button>
+        </div>
+      </div>
+    `).join("");
+  }
+
+  function buildOrderMessage() {
+    if (!cart.length) return "";
+    const clientName = document.getElementById("client-name").value.trim();
+    const clientNote = document.getElementById("client-note").value.trim();
+    const total = cart.reduce((acc, i) => acc + i.qty * i.unitPrice, 0);
+
+    const lines = [
+      `¡Hola *${waConfig.label}*! Quiero consultar/hacer este pedido:`,
+      ""
+    ];
+    if (clientName) lines.push(`👤 *Nombre:* ${clientName}`);
+
+    cart.forEach((item, i) => {
+      lines.push(`${i + 1}. *${item.name}* x${item.qty} — ${formatMoney(item.qty * item.unitPrice)}`);
+      lines.push(`   • Tamaño: ${item.sizeLabel} | Color: ${item.color}`);
+      if (item.note) lines.push(`   • Detalle: ${item.note}`);
+    });
+
+    lines.push("");
+    lines.push(`💰 *Total estimado:* ${formatMoney(total)}`);
+    if (clientNote) lines.push(`📝 *Nota:* ${clientNote}`);
+    lines.push("");
+    lines.push("¿Me confirmás disponibilidad y cómo coordinamos?");
+    return lines.join("\n");
+  }
+
+  function sendWhatsAppOrder() {
+    if (!cart.length) return showToast("El carrito está vacío");
+    const cleanNum = (waConfig.number || "").replace(/\D/g, "");
+    if (!cleanNum) return showToast("Configurá el número de WhatsApp en Admin");
+    const msg = buildOrderMessage();
+    const url = `https://wa.me/${cleanNum}?text=${encodeURIComponent(msg)}`;
+    window.open(url, "_blank", "noopener");
+  }
+
+  function copyOrderText() {
+    if (!cart.length) return showToast("El carrito está vacío");
+    navigator.clipboard.writeText(buildOrderMessage()).then(() => {
+      showToast("Resumen copiado al portapapeles");
+    });
+  }
+
+  function openAdmin() {
+    if (!isAdminUnlocked) {
+      const entered = prompt("Ingresá la clave de administración de Impresiones 3d GK:");
+      if (entered === null) return;
+      if (entered.trim() !== adminPin) {
+        return showToast("Clave incorrecta");
+      }
+      isAdminUnlocked = true;
+    }
+    document.getElementById("wa-number").value = waConfig.number;
+    document.getElementById("wa-label").value = waConfig.label;
+    document.getElementById("admin-pin-input").value = "";
+    renderAdminList();
+    document.getElementById("admin-overlay").classList.add("open");
+  }
+
+  function closeAdmin() {
+    isAdminUnlocked = false;
+    document.getElementById("admin-overlay").classList.remove("open");
+  }
+
+  function saveAdminPin() {
+    const nextPin = (document.getElementById("admin-pin-input").value || "").trim();
+    if (nextPin.length < 4) return showToast("Usá al menos 4 caracteres");
+    adminPin = nextPin;
+    localStorage.setItem("gk3d_admin_pin", adminPin);
+    document.getElementById("admin-pin-input").value = "";
+    showToast("Clave actualizada");
+  }
+
+  function saveWhatsAppConfig() {
+    waConfig = {
+      number: document.getElementById("wa-number").value.replace(/\D/g, "") || DEFAULT_WA.number,
+      label: document.getElementById("wa-label").value.trim() || DEFAULT_WA.label
+    };
+    localStorage.setItem("gk3d_wa", JSON.stringify(waConfig));
+    document.getElementById("footer-wa").href = `https://wa.me/${waConfig.number}`;
+    document.getElementById("footer-wa").textContent = `WhatsApp: +${waConfig.number}`;
+    showToast("WhatsApp actualizado");
+  }
+
+  function addProduct() {
+    const name = document.getElementById("new-name").value.trim();
+    const category = document.getElementById("new-cat").value.trim() || "General";
+    const sizesRaw = document.getElementById("new-sizes").value.trim();
+    const colorsRaw = document.getElementById("new-colors").value.trim();
+    const description = document.getElementById("new-desc").value.trim();
+
+    if (!name) return showToast("Escribí el nombre del producto");
+
+    const sizes = (sizesRaw || "Estándar: 3000").split(",").map(part => {
+      const [label, price] = part.split(":");
+      return { label: (label || "Estándar").trim(), price: Number((price || "0").replace(/\D/g, "")) || 0 };
+    });
+
+    const colors = (colorsRaw || "A elección").split(",").map(c => c.trim()).filter(Boolean);
+
+    products.unshift({
+      id: "prod-" + Date.now(),
+      name,
+      category,
+      description,
+      photo: "",
+      sizes,
+      colors
+    });
+
+    saveProducts();
+    renderCategories();
+    renderCatalog();
+    renderAdminList();
+    document.getElementById("new-name").value = "";
+    document.getElementById("new-desc").value = "";
+    showToast("Producto agregado");
+  }
+
+  function handlePhotoUpload(id, input) {
+    const file = input.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const canvas = document.createElement("canvas");
+        const maxW = 700;
+        const scale = Math.min(1, maxW / img.width);
+        canvas.width = img.width * scale;
+        canvas.height = img.height * scale;
+        canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+        const compressed = canvas.toDataURL("image/jpeg", 0.78);
+        const p = products.find(x => x.id === id);
+        if (p) {
+          p.photo = compressed;
+          saveProducts();
+          renderCatalog();
+          renderAdminList();
+          showToast("Foto cargada");
+        }
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function deleteProduct(id) {
+    products = products.filter(p => p.id !== id);
+    saveProducts();
+    renderCategories();
+    renderCatalog();
+    renderAdminList();
+    showToast("Producto eliminado");
+  }
+
+  function renderAdminList() {
+    const wrap = document.getElementById("admin-list");
+    wrap.innerHTML = products.map(p => `
+      <div class="admin-box">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+          <div>
+            <strong>${p.name}</strong> <span style="font-size:0.78rem; color:var(--muted);">(${p.category})</span>
+          </div>
+          <div style="display:flex; gap:6px;">
+            <label class="btn-ghost btn-sm" style="cursor:pointer;">
+              📷 Subir foto
+              <input type="file" accept="image/*" style="display:none;" onchange="handlePhotoUpload('${p.id}', this)" />
+            </label>
+            <button class="btn-ghost btn-sm" onclick="deleteProduct('${p.id}')">🗑️</button>
+          </div>
+        </div>
+      </div>
+    `).join("");
+  }
+
+  document.getElementById("footer-wa").href = `https://wa.me/${waConfig.number}`;
+  document.getElementById("footer-wa").textContent = `WhatsApp: +${waConfig.number}`;
+  renderCategories();
+  renderCatalog();
+  updateCartBadge();
+</script>
+</body>
+</html>
