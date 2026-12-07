@@ -1,0 +1,1073 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Impresiones 3d GK — Catálogo y Pedidos</title>
+  <style>
+    :root {
+      --bg: #FAF9F6;
+      --surface: #FFFFFF;
+      --surface-alt: #F3EFE8;
+      --ink: #1F2937;
+      --muted: #6B7280;
+      --accent: #C89D54;
+      --accent-dark: #A67C37;
+      --sage: #4A7C6F;
+      --border: #E5E0D8;
+      --wa: #16A34A;
+      --wa-dark: #15803D;
+      --radius: 16px;
+      --shadow: 0 8px 24px rgba(31, 41, 55, 0.06);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      line-height: 1.5;
+      padding-bottom: 90px;
+    }
+
+    /* Header */
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background: rgba(250, 249, 246, 0.94);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .topbar {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .logo-gk {
+      width: 46px;
+      height: 46px;
+      border-radius: 12px;
+      background: var(--ink);
+      color: var(--accent);
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      font-size: 18px;
+      letter-spacing: -0.5px;
+      border: 2px solid var(--accent);
+      flex-shrink: 0;
+    }
+
+    .brand h1 { font-size: 1.05rem; font-weight: 800; }
+    .brand p { font-size: 0.78rem; color: var(--muted); }
+
+    .header-actions {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    button, .btn {
+      font-family: inherit;
+      border: none;
+      cursor: pointer;
+      border-radius: 10px;
+      font-weight: 600;
+      font-size: 0.88rem;
+      transition: transform 0.12s ease, background 0.15s ease, opacity 0.15s ease;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      text-decoration: none;
+    }
+
+    button:active { transform: scale(0.98); }
+
+    .btn-ghost {
+      background: var(--surface);
+      color: var(--ink);
+      border: 1px solid var(--border);
+      padding: 8px 12px;
+    }
+
+    .btn-ghost:hover { background: var(--surface-alt); }
+
+    .btn-accent {
+      background: var(--accent);
+      color: #fff;
+      padding: 9px 14px;
+    }
+
+    .btn-accent:hover { background: var(--accent-dark); }
+
+    .btn-wa {
+      background: var(--wa);
+      color: #fff;
+      padding: 11px 16px;
+    }
+
+    .btn-wa:hover { background: var(--wa-dark); }
+
+    .btn-sm { padding: 6px 10px; font-size: 0.8rem; border-radius: 8px; }
+
+    /* Hero */
+    .hero {
+      max-width: 1120px;
+      margin: 18px auto 0;
+      padding: 0 16px;
+    }
+
+    .hero-card {
+      background: linear-gradient(135deg, #1F2937 0%, #2E3B4E 100%);
+      color: #fff;
+      border-radius: 20px;
+      padding: 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      border: 1px solid rgba(200, 157, 84, 0.35);
+    }
+
+    .hero-tag {
+      display: inline-block;
+      width: fit-content;
+      background: rgba(200, 157, 84, 0.2);
+      color: #F3D59B;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.76rem;
+      font-weight: 700;
+    }
+
+    .hero-card h2 { font-size: 1.4rem; line-height: 1.25; }
+    .hero-card p { color: #E5E7EB; font-size: 0.92rem; max-width: 680px; }
+
+    /* Controls */
+    .controls {
+      max-width: 1120px;
+      margin: 18px auto 8px;
+      padding: 0 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .search-input {
+      width: 100%;
+      padding: 11px 14px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      font-size: 0.95rem;
+      color: var(--ink);
+    }
+
+    .cats {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding-bottom: 4px;
+    }
+
+    .cat-pill {
+      white-space: nowrap;
+      padding: 7px 14px;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--ink);
+      font-size: 0.84rem;
+    }
+
+    .cat-pill.active {
+      background: var(--ink);
+      color: #fff;
+      border-color: var(--ink);
+    }
+
+    /* Grid */
+    .grid {
+      max-width: 1120px;
+      margin: 12px auto 0;
+      padding: 0 16px;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      gap: 18px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .card-img-wrap {
+      position: relative;
+      height: 190px;
+      background: var(--surface-alt);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    .card-img-wrap img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .placeholder-3d {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      color: var(--muted);
+      font-size: 0.85rem;
+      padding: 12px;
+      text-align: center;
+    }
+
+    .placeholder-3d span { font-size: 2rem; }
+
+    .badge-cat {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      background: rgba(255, 255, 255, 0.92);
+      color: var(--ink);
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      border: 1px solid var(--border);
+    }
+
+    .card-body {
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      flex: 1;
+    }
+
+    .card-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+    }
+
+    .card-title { font-size: 1rem; font-weight: 700; }
+    .card-price { font-size: 1.05rem; font-weight: 800; color: var(--sage); white-space: nowrap; }
+    .card-desc { font-size: 0.84rem; color: var(--muted); }
+    .card-size { font-size: 0.78rem; color: var(--ink); background: var(--surface-alt); padding: 4px 8px; border-radius: 8px; width: fit-content; }
+
+    .variant-label { font-size: 0.76rem; font-weight: 700; color: var(--muted); margin-bottom: 4px; display: block; }
+
+    .pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .opt-pill {
+      padding: 5px 9px;
+      border-radius: 8px;
+      font-size: 0.76rem;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--ink);
+    }
+
+    .opt-pill.selected {
+      background: var(--ink);
+      color: #fff;
+      border-color: var(--ink);
+    }
+
+    .color-dot {
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      display: inline-block;
+      border: 1px solid rgba(0,0,0,0.25);
+    }
+
+    .custom-note {
+      width: 100%;
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      font-size: 0.82rem;
+      background: var(--bg);
+    }
+
+    /* Floating Cart Bar */
+    .floating-cart {
+      position: fixed;
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 40;
+      background: var(--ink);
+      color: #fff;
+      padding: 12px 18px;
+      border-radius: 999px;
+      box-shadow: 0 12px 28px rgba(0,0,0,0.22);
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      cursor: pointer;
+      border: 1px solid rgba(200,157,84,0.45);
+    }
+
+    /* Drawer / Modal */
+    .overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(17, 24, 39, 0.55);
+      z-index: 60;
+      display: none;
+      justify-content: flex-end;
+    }
+
+    .overlay.open { display: flex; }
+
+    .drawer {
+      width: 100%;
+      max-width: 480px;
+      background: var(--bg);
+      height: 100%;
+      overflow-y: auto;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .drawer.wide { max-width: 720px; margin: auto; height: auto; max-height: 92vh; border-radius: 20px; }
+
+    .drawer-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 12px;
+    }
+
+    .cart-item {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .admin-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 8px;
+    }
+
+    input, select, textarea {
+      font-family: inherit;
+      font-size: 0.85rem;
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--ink);
+      width: 100%;
+    }
+
+    footer {
+      max-width: 1120px;
+      margin: 32px auto 0;
+      padding: 18px 16px;
+      border-top: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 0.84rem;
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 82px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: var(--ink);
+      color: #fff;
+      padding: 9px 16px;
+      border-radius: 10px;
+      font-size: 0.84rem;
+      z-index: 80;
+      display: none;
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="topbar">
+    <div class="brand">
+      <div class="logo-gk">GK</div>
+      <div>
+        <h1>Impresiones 3d GK</h1>
+        <p>Ideas que toman forma · @gis_ela1990</p>
+      </div>
+    </div>
+    <div class="header-actions">
+      <button class="btn-ghost" onclick="openAdmin()">⚙️ Admin / Fotos</button>
+      <button class="btn-accent" onclick="openCart()">🛒 Pedido (<span id="top-count">0</span>)</button>
+    </div>
+  </div>
+</header>
+
+<section class="hero">
+  <div class="hero-card">
+    <span class="hero-tag">✨ Pedidos personalizados en 3D</span>
+    <h2>Armá tu pedido y coordinamos directo por WhatsApp</h2>
+    <p>Elegí tamaño, color y contanos qué nombre, temática o fecha necesitás. Te armamos el presupuesto final y coordinamos detalles sin vueltas.</p>
+  </div>
+</section>
+
+<section class="controls">
+  <input type="search" id="search" class="search-input" placeholder="Buscar llaveros, macetas, toppers, souvenirs, deco..." oninput="renderCatalog()" />
+  <div class="cats" id="categories"></div>
+</section>
+
+<main class="grid" id="catalog"></main>
+
+<div class="floating-cart" id="floating-cart" onclick="openCart()" style="display:none;">
+  <span>🛒 <strong id="float-count">0</strong> ítems</span>
+  <span>·</span>
+  <strong id="float-total">$0</strong>
+  <span style="background:var(--accent); color:#fff; padding:5px 12px; border-radius:999px; font-size:0.8rem;">Ver pedido</span>
+</div>
+
+<!-- Drawer Carrito -->
+<div class="overlay" id="cart-overlay" onclick="if(event.target===this) closeCart()">
+  <div class="drawer">
+    <div class="drawer-head">
+      <h3>🛒 Tu pedido personalizado</h3>
+      <button class="btn-ghost btn-sm" onclick="closeCart()">✕</button>
+    </div>
+    <div id="cart-items" style="display:flex; flex-direction:column; gap:10px; flex:1;"></div>
+    <div class="admin-box">
+      <label class="variant-label">Tu nombre (opcional)</label>
+      <input type="text" id="client-name" placeholder="Ej: Lucía" />
+      <label class="variant-label">Aclaración general del pedido</label>
+      <textarea id="client-note" rows="2" placeholder="Ej: Lo necesito para el viernes, consulto envío..."></textarea>
+      <div style="display:flex; justify-content:space-between; font-weight:800; font-size:1.05rem; margin-top:4px;">
+        <span>Total estimado</span>
+        <span id="cart-total">$0</span>
+      </div>
+      <button class="btn-wa" onclick="sendWhatsAppOrder()">📲 Enviar pedido por WhatsApp</button>
+      <button class="btn-ghost" onclick="copyOrderText()">📋 Copiar resumen del pedido</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Admin / Fotos / WhatsApp -->
+<div class="overlay" id="admin-overlay" onclick="if(event.target===this) closeAdmin()">
+  <div class="drawer wide">
+    <div class="drawer-head">
+      <div>
+        <h3>⚙️ Administrar productos, fotos y WhatsApp</h3>
+        <p style="font-size:0.78rem; color:var(--muted);">Los cambios se guardan en este navegador sin tocar código.</p>
+      </div>
+      <button class="btn-ghost btn-sm" onclick="closeAdmin()">✕</button>
+    </div>
+
+    <div class="admin-box">
+      <strong>📲 Configuración de WhatsApp</strong>
+      <div class="form-grid">
+        <div>
+          <label class="variant-label">Número (código país + área + número)</label>
+          <input type="text" id="wa-number" value="5493408684067" />
+        </div>
+        <div>
+          <label class="variant-label">Nombre visible</label>
+          <input type="text" id="wa-label" value="Impresiones 3d GK" />
+        </div>
+      </div>
+      <button class="btn-accent btn-sm" style="width:fit-content;" onclick="saveWhatsAppConfig()">Guardar WhatsApp</button>
+    </div>
+
+    <div class="admin-box">
+      <strong>➕ Agregar nuevo producto</strong>
+      <div class="form-grid">
+        <input type="text" id="new-name" placeholder="Nombre del producto" />
+        <input type="text" id="new-cat" placeholder="Categoría (ej: Souvenirs)" />
+        <input type="text" id="new-sizes" placeholder="Tamaños (ej: Chico: 2500, Grande: 4000)" />
+        <input type="text" id="new-colors" placeholder="Colores (ej: Blanco, Negro, Dorado (+500))" />
+      </div>
+      <input type="text" id="new-desc" placeholder="Descripción breve / medidas" />
+      <button class="btn-accent btn-sm" style="width:fit-content;" onclick="addProduct()">+ Agregar al catálogo</button>
+    </div>
+
+    <div id="admin-list" style="display:flex; flex-direction:column; gap:10px;"></div>
+  </div>
+</div>
+
+<footer>
+  <div><strong>Impresiones 3d GK</strong> · Pedidos a medida</div>
+  <div>
+    <a id="footer-wa" href="https://wa.me/5493408684067" target="_blank" style="color:var(--sage); font-weight:700; text-decoration:none;">WhatsApp: +54 9 3408 68-4067</a>
+  </div>
+</footer>
+
+<div class="toast" id="toast"></div>
+
+<script>
+  const COLOR_MAP = {
+    "blanco": "#F8FAFC",
+    "negro": "#1F2937",
+    "rosa": "#F472B6",
+    "rosa pastel": "#FBCFE8",
+    "verde": "#22C55E",
+    "verde salvia": "#4A7C6F",
+    "azul": "#3B82F6",
+    "rojo": "#EF4444",
+    "amarillo": "#EAB308",
+    "naranja": "#F97316",
+    "dorado": "#D4AF37",
+    "dorado seda": "#E5B94C",
+    "a elección": "#CBD5E1"
+  };
+
+  const DEFAULT_WA = { number: "5493408684067", label: "Impresiones 3d GK" };
+
+  const DEFAULT_PRODUCTS = [
+    {
+      id: "llavero-tematico",
+      name: "Llavero Temático Personalizado",
+      category: "Souvenirs",
+      description: "Ideal cumpleaños, eventos o marcas. Nombre y diseño en relieve.",
+      photo: "",
+      sizes: [
+        { label: "Unidad (6 cm)", price: 2200 },
+        { label: "Pack x10", price: 19000 },
+        { label: "Pack x20", price: 35000 }
+      ],
+      colors: ["Rojo", "Negro", "Azul", "Amarillo", "Dorado (+500)", "A elección"]
+    },
+    {
+      id: "lapices-nombre",
+      name: "Lápices / Lapiceras con Nombre",
+      category: "Souvenirs",
+      description: "Topper/cuerpo personalizado con nombre para jardín, escuela o regalos.",
+      photo: "",
+      sizes: [
+        { label: "x6 unidades", price: 9500 },
+        { label: "x12 unidades", price: 17500 }
+      ],
+      colors: ["Azul", "Rosa Pastel", "Verde", "A elección"]
+    },
+    {
+      id: "maceta-gatito",
+      name: "Maceta Gatito",
+      category: "Deco y Hogar",
+      description: "Maceta decorativa para suculentas o cactus de interior.",
+      photo: "",
+      sizes: [
+        { label: "Chica (8 cm)", price: 5500 },
+        { label: "Mediana (11 cm)", price: 7800 },
+        { label: "Grande (14 cm)", price: 10500 }
+      ],
+      colors: ["Rosa Pastel", "Blanco", "Verde Salvia", "Negro", "Dorado (+700)"]
+    },
+    {
+      id: "porta-sahumerio",
+      name: "Porta Sahumerio Elefante",
+      category: "Deco y Hogar",
+      description: "Bandeja recolectora con figura de elefante para varillas de sahumerio.",
+      photo: "",
+      sizes: [
+        { label: "Estándar (22 cm)", price: 9800 }
+      ],
+      colors: ["Blanco", "Verde Salvia", "Negro", "Dorado (+800)"]
+    },
+    {
+      id: "portavelas-calado",
+      name: "Portavelas / Luminaria Calada",
+      category: "Deco y Hogar",
+      description: "Proyecta luces y sombras cálidas. Apta para vela LED.",
+      photo: "",
+      sizes: [
+        { label: "Chico", price: 6800 },
+        { label: "Grande", price: 9600 }
+      ],
+      colors: ["Blanco", "Dorado (+600)", "Verde Salvia"]
+    },
+    {
+      id: "regalo-mama",
+      name: "Marcador / Cartel Día de la Madre",
+      category: "Regalos",
+      description: "Diseños especiales con flor o cartel 'Mamá' para acompañar regalos.",
+      photo: "",
+      sizes: [
+        { label: "Marcador unidad", price: 2800 },
+        { label: "Cartel deco", price: 6200 }
+      ],
+      colors: ["Rosa", "Azul", "Rojo", "Blanco", "Dorado (+500)"]
+    },
+    {
+      id: "tetris-juegos",
+      name: "Bloques / Juego Tipo Tetris",
+      category: "Juegos y Accesorios",
+      description: "Piezas encastrables para jugar o armar figuras y soportes.",
+      photo: "",
+      sizes: [
+        { label: "Set básico", price: 7200 },
+        { label: "Set completo + base", price: 11500 }
+      ],
+      colors: ["A elección", "Amarillo", "Negro", "Rojo"]
+    }
+  ];
+
+  let products = JSON.parse(localStorage.getItem("gk3d_products") || "null") || DEFAULT_PRODUCTS;
+  let waConfig = JSON.parse(localStorage.getItem("gk3d_wa") || "null") || DEFAULT_WA;
+  let selectedCategory = "Todos";
+  let cart = [];
+
+  // Estado temporal de selección por producto
+  const selectionState = {};
+  function initSelection(p) {
+    if (!selectionState[p.id]) {
+      selectionState[p.id] = {
+        sizeIdx: 0,
+        color: p.colors?.[0] || "A elección",
+        note: ""
+      };
+    }
+    return selectionState[p.id];
+  }
+
+  function parseColorSurcharge(colorStr) {
+    const match = colorStr.match(/\(\+(\d+)\)/);
+    return match ? Number(match[1]) : 0;
+  }
+
+  function getColorHex(colorStr) {
+    const clean = colorStr.replace(/\(\+\d+\)/, "").trim().toLowerCase();
+    return COLOR_MAP[clean] || "#9CA3AF";
+  }
+
+  function formatMoney(n) {
+    return "$" + Number(n || 0).toLocaleString("es-AR");
+  }
+
+  function showToast(msg) {
+    const el = document.getElementById("toast");
+    el.textContent = msg;
+    el.style.display = "block";
+    clearTimeout(el._t);
+    el._t = setTimeout(() => { el.style.display = "none"; }, 2200);
+  }
+
+  function saveProducts() {
+    localStorage.setItem("gk3d_products", JSON.stringify(products));
+  }
+
+  function renderCategories() {
+    const cats = ["Todos", ...new Set(products.map(p => p.category).filter(Boolean))];
+    const wrap = document.getElementById("categories");
+    wrap.innerHTML = cats.map(c =>
+      `<button class="cat-pill ${c === selectedCategory ? "active" : ""}" onclick="selectCat('${c.replace(/'/g, "\\'")}')">${c}</button>`
+    ).join("");
+  }
+
+  function selectCat(c) {
+    selectedCategory = c;
+    renderCategories();
+    renderCatalog();
+  }
+
+  function renderCatalog() {
+    const q = (document.getElementById("search").value || "").toLowerCase().trim();
+    const list = products.filter(p => {
+      const matchCat = selectedCategory === "Todos" || p.category === selectedCategory;
+      const matchQ = !q || p.name.toLowerCase().includes(q) || (p.description || "").toLowerCase().includes(q);
+      return matchCat && matchQ;
+    });
+
+    const grid = document.getElementById("catalog");
+    if (!list.length) {
+      grid.innerHTML = `<p style="color:var(--muted); grid-column:1/-1;">No se encontraron productos con ese filtro.</p>`;
+      return;
+    }
+
+    grid.innerHTML = list.map(p => {
+      const st = initSelection(p);
+      const sizeObj = p.sizes[st.sizeIdx] || p.sizes[0] || { label: "Estándar", price: 0 };
+      const surcharge = parseColorSurcharge(st.color);
+      const unitPrice = Number(sizeObj.price || 0) + surcharge;
+
+      return `
+        <article class="card">
+          <div>
+            <div class="card-img-wrap">
+              <span class="badge-cat">${p.category}</span>
+              ${p.photo
+                ? `<img src="${p.photo}" alt="${p.name}" />`
+                : `<div class="placeholder-3d"><span>🖨️</span><div>Sin foto cargada aún</div></div>`
+              }
+            </div>
+            <div class="card-body">
+              <div class="card-top">
+                <h3 class="card-title">${p.name}</h3>
+                <span class="card-price">${formatMoney(unitPrice)}</span>
+              </div>
+              <p class="card-desc">${p.description || ""}</p>
+
+              <div>
+                <span class="variant-label">Tamaño / Opción</span>
+                <div class="pills">
+                  ${p.sizes.map((s, idx) => `
+                    <button type="button" class="opt-pill ${idx === st.sizeIdx ? "selected" : ""}" onclick="pickSize('${p.id}', ${idx})">
+                      ${s.label} · ${formatMoney(s.price)}
+                    </button>
+                  `).join("")}
+                </div>
+              </div>
+
+              <div>
+                <span class="variant-label">Color</span>
+                <div class="pills">
+                  ${(p.colors || ["A elección"]).map(col => `
+                    <button type="button" class="opt-pill ${col === st.color ? "selected" : ""}" onclick="pickColor('${p.id}', '${col.replace(/'/g, "\\'")}')">
+                      <span class="color-dot" style="background:${getColorHex(col)}"></span> ${col}
+                    </button>
+                  `).join("")}
+                </div>
+              </div>
+
+              <div>
+                <span class="variant-label">Personalización (nombre, temática, detalle)</span>
+                <input type="text" class="custom-note" placeholder="Ej: Nombre Mateo, temática fútbol..." value="${st.note.replace(/"/g, "&quot;")}" oninput="pickNote('${p.id}', this.value)" />
+              </div>
+            </div>
+          </div>
+
+          <div style="padding:0 14px 14px;">
+            <button class="btn-accent" style="width:100%;" onclick="addToCart('${p.id}')">+ Agregar al pedido</button>
+          </div>
+        </article>
+      `;
+    }).join("");
+  }
+
+  function pickSize(id, idx) {
+    const p = products.find(x => x.id === id);
+    if (!p) return;
+    initSelection(p).sizeIdx = idx;
+    renderCatalog();
+  }
+
+  function pickColor(id, col) {
+    const p = products.find(x => x.id === id);
+    if (!p) return;
+    initSelection(p).color = col;
+    renderCatalog();
+  }
+
+  function pickNote(id, val) {
+    const p = products.find(x => x.id === id);
+    if (!p) return;
+    initSelection(p).note = val;
+  }
+
+  function addToCart(id) {
+    const p = products.find(x => x.id === id);
+    if (!p) return;
+    const st = initSelection(p);
+    const sizeObj = p.sizes[st.sizeIdx] || p.sizes[0] || { label: "Estándar", price: 0 };
+    const unitPrice = Number(sizeObj.price || 0) + parseColorSurcharge(st.color);
+    const cleanNote = st.note.trim();
+
+    const existing = cart.find(item =>
+      item.productId === p.id &&
+      item.sizeLabel === sizeObj.label &&
+      item.color === st.color &&
+      item.note === cleanNote
+    );
+
+    if (existing) {
+      existing.qty += 1;
+    } else {
+      cart.push({
+        productId: p.id,
+        name: p.name,
+        sizeLabel: sizeObj.label,
+        color: st.color,
+        note: cleanNote,
+        unitPrice,
+        qty: 1
+      });
+    }
+
+    st.note = "";
+    updateCartBadge();
+    renderCatalog();
+    showToast("Agregado al pedido");
+  }
+
+  function updateCartBadge() {
+    const count = cart.reduce((acc, i) => acc + i.qty, 0);
+    const total = cart.reduce((acc, i) => acc + i.qty * i.unitPrice, 0);
+    document.getElementById("top-count").textContent = count;
+    document.getElementById("float-count").textContent = count;
+    document.getElementById("float-total").textContent = formatMoney(total);
+    document.getElementById("floating-cart").style.display = count > 0 ? "flex" : "none";
+  }
+
+  function openCart() {
+    renderCart();
+    document.getElementById("cart-overlay").classList.add("open");
+  }
+
+  function closeCart() {
+    document.getElementById("cart-overlay").classList.remove("open");
+  }
+
+  function changeQty(index, delta) {
+    cart[index].qty += delta;
+    if (cart[index].qty <= 0) cart.splice(index, 1);
+    updateCartBadge();
+    renderCart();
+  }
+
+  function renderCart() {
+    const wrap = document.getElementById("cart-items");
+    const total = cart.reduce((acc, i) => acc + i.qty * i.unitPrice, 0);
+    document.getElementById("cart-total").textContent = formatMoney(total);
+
+    if (!cart.length) {
+      wrap.innerHTML = `<p style="color:var(--muted);">Todavía no agregaste productos al pedido.</p>`;
+      return;
+    }
+
+    wrap.innerHTML = cart.map((item, idx) => `
+      <div class="cart-item">
+        <div style="display:flex; justify-content:space-between; gap:8px;">
+          <strong>${item.name}</strong>
+          <strong>${formatMoney(item.qty * item.unitPrice)}</strong>
+        </div>
+        <div style="font-size:0.8rem; color:var(--muted);">
+          Tamaño: ${item.sizeLabel} · Color: ${item.color}
+        </div>
+        ${item.note ? `<div style="font-size:0.8rem; color:var(--sage);">✏️ ${item.note}</div>` : ""}
+        <div style="display:flex; gap:8px; align-items:center; margin-top:4px;">
+          <button class="btn-ghost btn-sm" onclick="changeQty(${idx}, -1)">-</button>
+          <span style="font-size:0.85rem; font-weight:700;">${item.qty}</span>
+          <button class="btn-ghost btn-sm" onclick="changeQty(${idx}, 1)">+</button>
+        </div>
+      </div>
+    `).join("");
+  }
+
+  function buildOrderMessage() {
+    if (!cart.length) return "";
+    const clientName = document.getElementById("client-name").value.trim();
+    const clientNote = document.getElementById("client-note").value.trim();
+    const total = cart.reduce((acc, i) => acc + i.qty * i.unitPrice, 0);
+
+    let lines = [
+      `¡Hola *${waConfig.label}*! Quiero consultar/hacer este pedido:`,
+      ""
+    ];
+    if (clientName) lines.push(`👤 *Nombre:* ${clientName}`);
+
+    cart.forEach((item, i) => {
+      lines.push(`${i + 1}. *${item.name}* x${item.qty} — ${formatMoney(item.qty * item.unitPrice)}`);
+      lines.push(`   • Tamaño: ${item.sizeLabel} | Color: ${item.color}`);
+      if (item.note) lines.push(`   • Detalle: ${item.note}`);
+    });
+
+    lines.push("");
+    lines.push(`💰 *Total estimado:* ${formatMoney(total)}`);
+    if (clientNote) lines.push(`📝 *Nota:* ${clientNote}`);
+    lines.push("");
+    lines.push("¿Me confirmás disponibilidad y cómo coordinamos?");
+    return lines.join("\n");
+  }
+
+  function sendWhatsAppOrder() {
+    if (!cart.length) return showToast("El carrito está vacío");
+    const cleanNum = (waConfig.number || "").replace(/\D/g, "");
+    if (!cleanNum) return showToast("Configurá el número de WhatsApp en Admin");
+    const msg = buildOrderMessage();
+    const url = `https://wa.me/${cleanNum}?text=${encodeURIComponent(msg)}`;
+    window.open(url, "_blank", "noopener");
+  }
+
+  function copyOrderText() {
+    if (!cart.length) return showToast("El carrito está vacío");
+    navigator.clipboard.writeText(buildOrderMessage()).then(() => {
+      showToast("Resumen copiado al portapapeles");
+    });
+  }
+
+  // Admin
+  function openAdmin() {
+    document.getElementById("wa-number").value = waConfig.number;
+    document.getElementById("wa-label").value = waConfig.label;
+    renderAdminList();
+    document.getElementById("admin-overlay").classList.add("open");
+  }
+
+  function closeAdmin() {
+    document.getElementById("admin-overlay").classList.remove("open");
+  }
+
+  function saveWhatsAppConfig() {
+    waConfig = {
+      number: document.getElementById("wa-number").value.replace(/\D/g, ""),
+      label: document.getElementById("wa-label").value.trim() || "Impresiones 3d GK"
+    };
+    localStorage.setItem("gk3d_wa", JSON.stringify(waConfig));
+    document.getElementById("footer-wa").href = `https://wa.me/${waConfig.number}`;
+    document.getElementById("footer-wa").textContent = `WhatsApp: +${waConfig.number}`;
+    showToast("WhatsApp actualizado");
+  }
+
+  function addProduct() {
+    const name = document.getElementById("new-name").value.trim();
+    const category = document.getElementById("new-cat").value.trim() || "General";
+    const sizesRaw = document.getElementById("new-sizes").value.trim();
+    const colorsRaw = document.getElementById("new-colors").value.trim();
+    const description = document.getElementById("new-desc").value.trim();
+
+    if (!name) return showToast("Escribí el nombre del producto");
+
+    const sizes = (sizesRaw || "Estándar: 3000").split(",").map(part => {
+      const [label, price] = part.split(":");
+      return { label: (label || "Estándar").trim(), price: Number((price || "0").replace(/\D/g, "")) || 0 };
+    });
+
+    const colors = (colorsRaw || "A elección").split(",").map(c => c.trim()).filter(Boolean);
+
+    products.unshift({
+      id: "prod-" + Date.now(),
+      name,
+      category,
+      description,
+      photo: "",
+      sizes,
+      colors
+    });
+
+    saveProducts();
+    renderCategories();
+    renderCatalog();
+    renderAdminList();
+    document.getElementById("new-name").value = "";
+    document.getElementById("new-desc").value = "";
+    showToast("Producto agregado");
+  }
+
+  function handlePhotoUpload(id, input) {
+    const file = input.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const canvas = document.createElement("canvas");
+        const maxW = 700;
+        const scale = Math.min(1, maxW / img.width);
+        canvas.width = img.width * scale;
+        canvas.height = img.height * scale;
+        canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+        const compressed = canvas.toDataURL("image/jpeg", 0.78);
+        const p = products.find(x => x.id === id);
+        if (p) {
+          p.photo = compressed;
+          saveProducts();
+          renderCatalog();
+          renderAdminList();
+          showToast("Foto cargada");
+        }
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function deleteProduct(id) {
+    products = products.filter(p => p.id !== id);
+    saveProducts();
+    renderCategories();
+    renderCatalog();
+    renderAdminList();
+    showToast("Producto eliminado");
+  }
+
+  function renderAdminList() {
+    const wrap = document.getElementById("admin-list");
+    wrap.innerHTML = products.map(p => `
+      <div class="admin-box">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+          <div>
+            <strong>${p.name}</strong> <span style="font-size:0.78rem; color:var(--muted);">(${p.category})</span>
+          </div>
+          <div style="display:flex; gap:6px;">
+            <label class="btn-ghost btn-sm" style="cursor:pointer;">
+              📷 Subir foto
+              <input type="file" accept="image/*" style="display:none;" onchange="handlePhotoUpload('${p.id}', this)" />
+            </label>
+            <button class="btn-ghost btn-sm" onclick="deleteProduct('${p.id}')">🗑️</button>
+          </div>
+        </div>
+      </div>
+    `).join("");
+  }
+
+  // Init
+  document.getElementById("footer-wa").href = `https://wa.me/${waConfig.number}`;
+  document.getElementById("footer-wa").textContent = `WhatsApp: +${waConfig.number}`;
+  renderCategories();
+  renderCatalog();
+  updateCartBadge();
+</script>
+</body>
+</html>
