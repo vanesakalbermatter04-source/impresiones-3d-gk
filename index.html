@@ -283,7 +283,6 @@
     .card-title { font-size: 1rem; font-weight: 700; }
     .card-price { font-size: 1.05rem; font-weight: 800; color: var(--sage); white-space: nowrap; }
     .card-desc { font-size: 0.84rem; color: var(--muted); }
-    .card-size { font-size: 0.78rem; color: var(--ink); background: var(--surface-alt); padding: 4px 8px; border-radius: 8px; width: fit-content; }
 
     .variant-label { font-size: 0.76rem; font-weight: 700; color: var(--muted); margin-bottom: 4px; display: block; }
 
@@ -455,7 +454,7 @@
       </div>
     </div>
     <div class="header-actions">
-      <button class="btn-ghost" onclick="openAdmin()">⚙️ Admin / Fotos</button>
+      <button class="btn-ghost" onclick="openAdmin()">🔒 Admin / Fotos</button>
       <button class="btn-accent" onclick="openCart()">🛒 Pedido (<span id="top-count">0</span>)</button>
     </div>
   </div>
@@ -518,6 +517,14 @@
     </div>
 
     <div class="admin-box">
+      <strong>🔒 Clave de acceso al panel</strong>
+      <div class="form-grid">
+        <input type="password" id="admin-pin-input" placeholder="Nueva clave (mín. 4 caracteres)" />
+        <button class="btn-ghost btn-sm" onclick="saveAdminPin()">Actualizar clave</button>
+      </div>
+    </div>
+
+    <div class="admin-box">
       <strong>📲 Configuración de WhatsApp</strong>
       <div class="form-grid">
         <div>
@@ -575,6 +582,7 @@
   };
 
   const DEFAULT_WA = { number: "5493408684067", label: "Impresiones 3d GK" };
+  const DEFAULT_ADMIN_PIN = "2026";
 
   const DEFAULT_PRODUCTS = [
     {
@@ -666,10 +674,11 @@
 
   let products = JSON.parse(localStorage.getItem("gk3d_products") || "null") || DEFAULT_PRODUCTS;
   let waConfig = JSON.parse(localStorage.getItem("gk3d_wa") || "null") || DEFAULT_WA;
+  let adminPin = localStorage.getItem("gk3d_admin_pin") || DEFAULT_ADMIN_PIN;
+  let isAdminUnlocked = false;
   let selectedCategory = "Todos";
   let cart = [];
 
-  // Estado temporal de selección por producto
   const selectionState = {};
   function initSelection(p) {
     if (!selectionState[p.id]) {
@@ -763,8 +772,8 @@
                 <span class="variant-label">Tamaño / Opción</span>
                 <div class="pills">
                   ${p.sizes.map((s, idx) => `
-                    <button type="button" class="opt-pill ${idx === st.sizeIdx ? "selected" : ""}" onclick="pickSize('${p.id}', ${idx})">
-                      ${s.label} · ${formatMoney(s.price)}
+                    <button type="button" class="opt-pill ${idx === st.sizeIdx ? "selected" : ""}" onclick="pickSize('${p.id}',${idx})">
+                      ${s.label} ·${formatMoney(s.price)}
                     </button>
                   `).join("")}
                 </div>
@@ -862,212 +871,4 @@
 
   function openCart() {
     renderCart();
-    document.getElementById("cart-overlay").classList.add("open");
-  }
-
-  function closeCart() {
-    document.getElementById("cart-overlay").classList.remove("open");
-  }
-
-  function changeQty(index, delta) {
-    cart[index].qty += delta;
-    if (cart[index].qty <= 0) cart.splice(index, 1);
-    updateCartBadge();
-    renderCart();
-  }
-
-  function renderCart() {
-    const wrap = document.getElementById("cart-items");
-    const total = cart.reduce((acc, i) => acc + i.qty * i.unitPrice, 0);
-    document.getElementById("cart-total").textContent = formatMoney(total);
-
-    if (!cart.length) {
-      wrap.innerHTML = `<p style="color:var(--muted);">Todavía no agregaste productos al pedido.</p>`;
-      return;
-    }
-
-    wrap.innerHTML = cart.map((item, idx) => `
-      <div class="cart-item">
-        <div style="display:flex; justify-content:space-between; gap:8px;">
-          <strong>${item.name}</strong>
-          <strong>${formatMoney(item.qty * item.unitPrice)}</strong>
-        </div>
-        <div style="font-size:0.8rem; color:var(--muted);">
-          Tamaño: ${item.sizeLabel} · Color: ${item.color}
-        </div>
-        ${item.note ? `<div style="font-size:0.8rem; color:var(--sage);">✏️ ${item.note}</div>` : ""}
-        <div style="display:flex; gap:8px; align-items:center; margin-top:4px;">
-          <button class="btn-ghost btn-sm" onclick="changeQty(${idx}, -1)">-</button>
-          <span style="font-size:0.85rem; font-weight:700;">${item.qty}</span>
-          <button class="btn-ghost btn-sm" onclick="changeQty(${idx}, 1)">+</button>
-        </div>
-      </div>
-    `).join("");
-  }
-
-  function buildOrderMessage() {
-    if (!cart.length) return "";
-    const clientName = document.getElementById("client-name").value.trim();
-    const clientNote = document.getElementById("client-note").value.trim();
-    const total = cart.reduce((acc, i) => acc + i.qty * i.unitPrice, 0);
-
-    let lines = [
-      `¡Hola *${waConfig.label}*! Quiero consultar/hacer este pedido:`,
-      ""
-    ];
-    if (clientName) lines.push(`👤 *Nombre:* ${clientName}`);
-
-    cart.forEach((item, i) => {
-      lines.push(`${i + 1}. *${item.name}* x${item.qty} — ${formatMoney(item.qty * item.unitPrice)}`);
-      lines.push(`   • Tamaño: ${item.sizeLabel} | Color: ${item.color}`);
-      if (item.note) lines.push(`   • Detalle: ${item.note}`);
-    });
-
-    lines.push("");
-    lines.push(`💰 *Total estimado:* ${formatMoney(total)}`);
-    if (clientNote) lines.push(`📝 *Nota:* ${clientNote}`);
-    lines.push("");
-    lines.push("¿Me confirmás disponibilidad y cómo coordinamos?");
-    return lines.join("\n");
-  }
-
-  function sendWhatsAppOrder() {
-    if (!cart.length) return showToast("El carrito está vacío");
-    const cleanNum = (waConfig.number || "").replace(/\D/g, "");
-    if (!cleanNum) return showToast("Configurá el número de WhatsApp en Admin");
-    const msg = buildOrderMessage();
-    const url = `https://wa.me/${cleanNum}?text=${encodeURIComponent(msg)}`;
-    window.open(url, "_blank", "noopener");
-  }
-
-  function copyOrderText() {
-    if (!cart.length) return showToast("El carrito está vacío");
-    navigator.clipboard.writeText(buildOrderMessage()).then(() => {
-      showToast("Resumen copiado al portapapeles");
-    });
-  }
-
-  // Admin
-  function openAdmin() {
-    document.getElementById("wa-number").value = waConfig.number;
-    document.getElementById("wa-label").value = waConfig.label;
-    renderAdminList();
-    document.getElementById("admin-overlay").classList.add("open");
-  }
-
-  function closeAdmin() {
-    document.getElementById("admin-overlay").classList.remove("open");
-  }
-
-  function saveWhatsAppConfig() {
-    waConfig = {
-      number: document.getElementById("wa-number").value.replace(/\D/g, ""),
-      label: document.getElementById("wa-label").value.trim() || "Impresiones 3d GK"
-    };
-    localStorage.setItem("gk3d_wa", JSON.stringify(waConfig));
-    document.getElementById("footer-wa").href = `https://wa.me/${waConfig.number}`;
-    document.getElementById("footer-wa").textContent = `WhatsApp: +${waConfig.number}`;
-    showToast("WhatsApp actualizado");
-  }
-
-  function addProduct() {
-    const name = document.getElementById("new-name").value.trim();
-    const category = document.getElementById("new-cat").value.trim() || "General";
-    const sizesRaw = document.getElementById("new-sizes").value.trim();
-    const colorsRaw = document.getElementById("new-colors").value.trim();
-    const description = document.getElementById("new-desc").value.trim();
-
-    if (!name) return showToast("Escribí el nombre del producto");
-
-    const sizes = (sizesRaw || "Estándar: 3000").split(",").map(part => {
-      const [label, price] = part.split(":");
-      return { label: (label || "Estándar").trim(), price: Number((price || "0").replace(/\D/g, "")) || 0 };
-    });
-
-    const colors = (colorsRaw || "A elección").split(",").map(c => c.trim()).filter(Boolean);
-
-    products.unshift({
-      id: "prod-" + Date.now(),
-      name,
-      category,
-      description,
-      photo: "",
-      sizes,
-      colors
-    });
-
-    saveProducts();
-    renderCategories();
-    renderCatalog();
-    renderAdminList();
-    document.getElementById("new-name").value = "";
-    document.getElementById("new-desc").value = "";
-    showToast("Producto agregado");
-  }
-
-  function handlePhotoUpload(id, input) {
-    const file = input.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      const img = new Image();
-      img.onload = () => {
-        const canvas = document.createElement("canvas");
-        const maxW = 700;
-        const scale = Math.min(1, maxW / img.width);
-        canvas.width = img.width * scale;
-        canvas.height = img.height * scale;
-        canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
-        const compressed = canvas.toDataURL("image/jpeg", 0.78);
-        const p = products.find(x => x.id === id);
-        if (p) {
-          p.photo = compressed;
-          saveProducts();
-          renderCatalog();
-          renderAdminList();
-          showToast("Foto cargada");
-        }
-      };
-      img.src = reader.result;
-    };
-    reader.readAsDataURL(file);
-  }
-
-  function deleteProduct(id) {
-    products = products.filter(p => p.id !== id);
-    saveProducts();
-    renderCategories();
-    renderCatalog();
-    renderAdminList();
-    showToast("Producto eliminado");
-  }
-
-  function renderAdminList() {
-    const wrap = document.getElementById("admin-list");
-    wrap.innerHTML = products.map(p => `
-      <div class="admin-box">
-        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
-          <div>
-            <strong>${p.name}</strong> <span style="font-size:0.78rem; color:var(--muted);">(${p.category})</span>
-          </div>
-          <div style="display:flex; gap:6px;">
-            <label class="btn-ghost btn-sm" style="cursor:pointer;">
-              📷 Subir foto
-              <input type="file" accept="image/*" style="display:none;" onchange="handlePhotoUpload('${p.id}', this)" />
-            </label>
-            <button class="btn-ghost btn-sm" onclick="deleteProduct('${p.id}')">🗑️</button>
-          </div>
-        </div>
-      </div>
-    `).join("");
-  }
-
-  // Init
-  document.getElementById("footer-wa").href = `https://wa.me/${waConfig.number}`;
-  document.getElementById("footer-wa").textContent = `WhatsApp: +${waConfig.number}`;
-  renderCategories();
-  renderCatalog();
-  updateCartBadge();
-</script>
-</body>
-</html>
+    document.getElement
