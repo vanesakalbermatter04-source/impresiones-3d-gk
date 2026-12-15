@@ -515,14 +515,14 @@
   <div class="drawer wide">
     <div class="drawer-head">
       <div>
-        <h3>🎨 Panel visual de carga — Impresiones 3d GK</h3>
-        <p style="font-size:0.78rem; color:var(--muted);">Carga y edita productos desde este formulario sin tocar Excel ni código.</p>
+        <h3>🎨 Cargar productos — Impresiones 3d GK</h3>
+        <p style="font-size:0.78rem; color:var(--muted);">Completá los campos y tocá guardar producto.</p>
       </div>
       <button class="btn-ghost btn-sm" onclick="closeAdmin()">✕</button>
     </div>
 
     <div class="admin-box">
-      <strong>➕ Cargar producto nuevo</strong>
+      <strong>➕ Nuevo producto</strong>
       <div class="form-grid">
         <div>
           <label class="variant-label">Nombre del producto</label>
@@ -573,12 +573,12 @@
     </div>
 
     <details class="admin-box">
-      <summary style="cursor:pointer; font-weight:700; font-size:0.88rem;">⚙️ Conexión Apps Script, WhatsApp y clave</summary>
+      <summary style="cursor:pointer; font-weight:700; font-size:0.88rem;">⚙️ Ajustes avanzados</summary>
       <div style="display:flex; flex-direction:column; gap:10px; margin-top:10px;">
         <div>
-          <label class="variant-label">URL Web App de Google Apps Script (.../exec)</label>
+          <label class="variant-label">Enlace de conexión (/exec)</label>
           <input type="text" id="script-url" />
-          <button class="btn-ghost btn-sm" style="margin-top:6px; width:fit-content;" onclick="saveScriptUrl()">Guardar URL de Script</button>
+          <button class="btn-ghost btn-sm" style="margin-top:6px; width:fit-content;" onclick="saveScriptUrl()">Guardar enlace</button>
         </div>
         <div class="form-grid">
           <div>
@@ -630,47 +630,6 @@
     "a elección": "#CBD5E1"
   };
 
-  const FALLBACK_PRODUCTS = [
-    {
-      id: "llavero-tematico",
-      name: "Llavero Temático Personalizado",
-      category: "Souvenirs",
-      description: "Ideal cumpleaños, eventos o marcas. Nombre y diseño en relieve.",
-      photo: "",
-      sizes: [
-        { label: "Unidad (6 cm)", price: 2200, photo: "" },
-        { label: "Pack x10", price: 19000, photo: "" },
-        { label: "Pack x20", price: 35000, photo: "" }
-      ],
-      colors: [
-        { label: "Rojo", photo: "" },
-        { label: "Negro", photo: "" },
-        { label: "Azul", photo: "" },
-        { label: "Dorado (+500)", photo: "" },
-        { label: "A elección", photo: "" }
-      ]
-    },
-    {
-      id: "maceta-gatito",
-      name: "Maceta Gatito",
-      category: "Deco y Hogar",
-      description: "Maceta decorativa para suculentas o cactus de interior.",
-      photo: "",
-      sizes: [
-        { label: "Chica (8 cm)", price: 5500, photo: "" },
-        { label: "Mediana (11 cm)", price: 7800, photo: "" },
-        { label: "Grande (14 cm)", price: 10500, photo: "" }
-      ],
-      colors: [
-        { label: "Rosa Pastel", photo: "" },
-        { label: "Blanco", photo: "" },
-        { label: "Verde Salvia", photo: "" },
-        { label: "Negro", photo: "" },
-        { label: "Dorado (+700)", photo: "" }
-      ]
-    }
-  ];
-
   let scriptUrl = localStorage.getItem("gk3d_script_url") || DEFAULT_SCRIPT_URL;
   let waConfig = (() => {
     try {
@@ -686,9 +645,9 @@
   function loadLocalProducts() {
     try {
       const p = JSON.parse(localStorage.getItem("gk3d_products") || "null");
-      if (Array.isArray(p) && p.length) return p;
+      if (Array.isArray(p)) return p;
     } catch (e) {}
-    return [...FALLBACK_PRODUCTS];
+    return [];
   }
 
   let products = loadLocalProducts();
@@ -710,9 +669,9 @@
     const clean = String(url || "").trim();
     if (!clean) return "";
     const driveFile = clean.match(/drive\.google\.com\/file\/d\/([^/]+)/);
-    if (driveFile) return `https://drive.google.com/thumbnail?id=${driveFile[1]}&sz=w1000`;
+    if (driveFile) return `https://drive.google.com/thumbnail?id=${driveFile[1]}&sz=w1200`;
     const driveOpen = clean.match(/drive\.google\.com\/open\?id=([^&]+)/);
-    if (driveOpen) return `https://drive.google.com/thumbnail?id=${driveOpen[1]}&sz=w1000`;
+    if (driveOpen) return `https://drive.google.com/thumbnail?id=${driveOpen[1]}&sz=w1200`;
     return clean;
   }
 
@@ -771,12 +730,12 @@
   async function syncFromAppsScript(manual = false) {
     const statusEl = document.getElementById("sync-status");
     if (!scriptUrl) {
-      statusEl.textContent = "Mostrando catálogo local.";
+      statusEl.textContent = "Catálogo listo.";
       renderCategories();
       renderCatalog();
       return;
     }
-    statusEl.textContent = "Sincronizando catálogo...";
+    statusEl.textContent = "Actualizando catálogo...";
     try {
       const sep = scriptUrl.includes("?") ? "&" : "?";
       const res = await fetch(`${scriptUrl}${sep}_t=${Date.now()}`);
@@ -785,11 +744,11 @@
       const rawList = Array.isArray(data) ? data : (Array.isArray(data.products) ? data.products : []);
       products = rawList.map(normalizeProductItem);
       localStorage.setItem("gk3d_products", JSON.stringify(products));
-      statusEl.textContent = `Catálogo sincronizado (${products.length} productos)`;
+      statusEl.textContent = `Catálogo actualizado (${products.length} productos)`;
       if (manual) showToast("Catálogo actualizado");
     } catch (e) {
-      statusEl.textContent = "Mostrando catálogo disponible (sin conexión nueva al script).";
-      if (manual) showToast("No se pudo consultar el script en este momento");
+      statusEl.textContent = "Mostrando catálogo guardado.";
+      if (manual) showToast("No se pudo actualizar en este momento");
     }
     renderCategories();
     renderCatalog();
@@ -862,7 +821,7 @@
 
     const grid = document.getElementById("catalog");
     if (!list.length) {
-      grid.innerHTML = `<p style="color:var(--muted); grid-column:1/-1;">No se encontraron productos con ese filtro.</p>`;
+      grid.innerHTML = `<p style="color:var(--muted); grid-column:1/-1;">Todavía no hay productos cargados en este catálogo.</p>`;
       return;
     }
 
@@ -1112,13 +1071,13 @@
       const img = new Image();
       img.onload = () => {
         const canvas = document.createElement("canvas");
-        const maxW = 600;
+        const maxW = 1200;
         const scale = Math.min(1, maxW / img.width);
-        canvas.width = img.width * scale;
-        canvas.height = img.height * scale;
+        canvas.width = Math.round(img.width * scale);
+        canvas.height = Math.round(img.height * scale);
         canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
-        uploadedPhotoData = canvas.toDataURL("image/jpeg", 0.75);
-        showToast("Imagen lista para guardar");
+        uploadedPhotoData = canvas.toDataURL("image/jpeg", 0.92);
+        showToast("Imagen lista en buena calidad");
       };
       img.src = reader.result;
     };
@@ -1197,7 +1156,7 @@
 
   function saveScriptUrl() {
     const val = (document.getElementById("script-url").value || "").trim();
-    if (!val) return showToast("Ingresá una URL válida");
+    if (!val) return showToast("Ingresá un enlace válido");
     scriptUrl = val;
     localStorage.setItem("gk3d_script_url", scriptUrl);
     syncFromAppsScript(true);
