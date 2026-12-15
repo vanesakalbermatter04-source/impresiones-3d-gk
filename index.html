@@ -515,14 +515,14 @@
   <div class="drawer wide">
     <div class="drawer-head">
       <div>
-        <h3>🎨 Cargar productos — Impresiones 3d GK</h3>
-        <p style="font-size:0.78rem; color:var(--muted);">Completá los campos y tocá guardar producto.</p>
+        <h3>🎨 Cargar o modificar productos — Impresiones 3d GK</h3>
+        <p style="font-size:0.78rem; color:var(--muted);">Completá los campos o tocá ✏️ Editar en un producto para cambiar precio o datos.</p>
       </div>
       <button class="btn-ghost btn-sm" onclick="closeAdmin()">✕</button>
     </div>
 
     <div class="admin-box">
-      <strong>➕ Nuevo producto</strong>
+      <strong id="adm-form-title">➕ Nuevo producto</strong>
       <div class="form-grid">
         <div>
           <label class="variant-label">Nombre del producto</label>
@@ -561,9 +561,11 @@
         </div>
       </div>
 
+      <div id="adm-current-photo-note" style="font-size:0.76rem; color:var(--sage); display:none;"></div>
+
       <div style="display:flex; gap:8px; flex-wrap:wrap;">
-        <button class="btn-accent" onclick="saveProductFromVisualForm()">💾 Guardar producto</button>
-        <button class="btn-ghost" onclick="resetVisualForm()">Limpiar campos</button>
+        <button class="btn-accent" id="adm-save-btn" onclick="saveProductFromVisualForm()">💾 Guardar producto</button>
+        <button class="btn-ghost" onclick="resetVisualForm()">Limpiar / Cancelar edición</button>
       </div>
     </div>
 
@@ -641,6 +643,8 @@
   let adminPin = localStorage.getItem("gk3d_admin_pin") || DEFAULT_ADMIN_PIN;
   let isAdminUnlocked = false;
   let uploadedPhotoData = "";
+  let editingProductId = null;
+  let editingExistingPhoto = "";
 
   function loadLocalProducts() {
     try {
@@ -1054,12 +1058,14 @@
     document.getElementById("wa-number").value = waConfig.number;
     document.getElementById("wa-label").value = waConfig.label;
     document.getElementById("admin-pin-input").value = "";
+    resetVisualForm();
     renderAdminProductsList();
     document.getElementById("admin-overlay").classList.add("open");
   }
 
   function closeAdmin() {
     isAdminUnlocked = false;
+    resetVisualForm();
     document.getElementById("admin-overlay").classList.remove("open");
   }
 
@@ -1085,6 +1091,11 @@
   }
 
   function resetVisualForm() {
+    editingProductId = null;
+    editingExistingPhoto = "";
+    document.getElementById("adm-form-title").textContent = "➕ Nuevo producto";
+    document.getElementById("adm-save-btn").textContent = "💾 Guardar producto";
+    document.getElementById("adm-current-photo-note").style.display = "none";
     document.getElementById("adm-name").value = "";
     document.getElementById("adm-cat").value = "";
     document.getElementById("adm-desc").value = "";
@@ -1093,6 +1104,36 @@
     document.getElementById("adm-photo-url").value = "";
     document.getElementById("adm-photo-file").value = "";
     uploadedPhotoData = "";
+  }
+
+  function startEditProduct(id) {
+    const p = products.find(x => x.id === id);
+    if (!p) return;
+
+    editingProductId = p.id;
+    editingExistingPhoto = p.photo || "";
+    uploadedPhotoData = "";
+
+    document.getElementById("adm-form-title").textContent = `✏️ Editando: ${p.name}`;
+    document.getElementById("adm-save-btn").textContent = "💾 Guardar cambios";
+    document.getElementById("adm-name").value = p.name || "";
+    document.getElementById("adm-cat").value = p.category || "";
+    document.getElementById("adm-desc").value = p.description || "";
+    document.getElementById("adm-sizes").value = (p.sizes || []).map(s => `${s.label}: ${Number(s.price || 0)}`).join(", ");
+    document.getElementById("adm-colors").value = (p.colors || []).map(c => c.label).join(", ");
+    document.getElementById("adm-photo-url").value = p.photo && !p.photo.startsWith("data:") ? p.photo : "";
+    document.getElementById("adm-photo-file").value = "";
+
+    const noteEl = document.getElementById("adm-current-photo-note");
+    if (editingExistingPhoto) {
+      noteEl.textContent = "Este producto ya tiene una foto cargada. Si no elegís otra, se conserva la actual.";
+      noteEl.style.display = "block";
+    } else {
+      noteEl.style.display = "none";
+    }
+
+    document.querySelector("#admin-overlay .drawer").scrollTo({ top: 0, behavior: "smooth" });
+    showToast("Producto cargado para modificar");
   }
 
   async function saveProductFromVisualForm() {
@@ -1104,10 +1145,11 @@
     const sizes = parseSizes(document.getElementById("adm-sizes").value.trim() || "Estándar: 3000");
     const colors = parseColors(document.getElementById("adm-colors").value.trim() || "A elección");
     const photoUrl = normalizeImageUrl(document.getElementById("adm-photo-url").value.trim());
-    const finalPhoto = photoUrl || uploadedPhotoData || "";
+    const finalPhoto = photoUrl || uploadedPhotoData || editingExistingPhoto || "";
 
-    const newProd = {
-      id: "prod-" + Date.now(),
+    const targetId = editingProductId || ("prod-" + Date.now());
+    const prodObj = {
+      id: targetId,
       name,
       category,
       description,
@@ -1116,19 +1158,26 @@
       colors
     };
 
-    products.unshift(newProd);
+    const idx = products.findIndex(x => x.id === targetId);
+    if (idx >= 0) {
+      products[idx] = prodObj;
+    } else {
+      products.unshift(prodObj);
+    }
+
     localStorage.setItem("gk3d_products", JSON.stringify(products));
-    await pushActionToScript({ action: "upsert", product: newProd });
+    await pushActionToScript({ action: "upsert", product: prodObj });
 
     resetVisualForm();
     renderCategories();
     renderCatalog();
     renderAdminProductsList();
-    showToast("Producto guardado");
+    showToast(idx >= 0 ? "Cambios guardados" : "Producto guardado");
   }
 
   async function deleteAdminProduct(id) {
     products = products.filter(p => p.id !== id);
+    if (editingProductId === id) resetVisualForm();
     localStorage.setItem("gk3d_products", JSON.stringify(products));
     await pushActionToScript({ action: "delete", id });
     renderCategories();
@@ -1143,15 +1192,21 @@
       wrap.innerHTML = `<p style="font-size:0.82rem; color:var(--muted);">No hay productos cargados.</p>`;
       return;
     }
-    wrap.innerHTML = products.map(p => `
-      <div class="cart-item" style="flex-direction:row; justify-content:space-between; align-items:center;">
-        <div>
-          <strong>${p.name}</strong>
-          <div style="font-size:0.78rem; color:var(--muted);">${p.category} · ${p.sizes.length} tamaño(s)</div>
+    wrap.innerHTML = products.map(p => {
+      const firstPrice = formatMoney(p.sizes?.[0]?.price || 0);
+      return `
+        <div class="cart-item" style="flex-direction:row; justify-content:space-between; align-items:center; gap:8px;">
+          <div>
+            <strong>${p.name}</strong>
+            <div style="font-size:0.78rem; color:var(--muted);">${p.category} · ${firstPrice} · ${p.sizes.length} tamaño(s)</div>
+          </div>
+          <div style="display:flex; gap:6px;">
+            <button class="btn-ghost btn-sm" onclick="startEditProduct('${p.id}')">✏️ Editar</button>
+            <button class="btn-ghost btn-sm" onclick="deleteAdminProduct('${p.id}')">🗑️</button>
+          </div>
         </div>
-        <button class="btn-ghost btn-sm" onclick="deleteAdminProduct('${p.id}')">🗑️</button>
-      </div>
-    `).join("");
+      `;
+    }).join("");
   }
 
   function saveScriptUrl() {
