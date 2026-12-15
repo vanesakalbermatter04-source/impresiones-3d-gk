@@ -674,9 +674,9 @@
   let editingProductId = null;
   let editingExistingMainPhoto = "";
 
-  // Mapas temporales para fotos de colores y tamaños en el formulario de Admin
-  let colorPhotoDrafts = {}; // { [label]: { url: "", uploaded: "" } }
-  let sizePhotoDrafts = {};  // { [label]: { url: "", uploaded: "" } }
+  // Mapas de fotos por color y tamaño: { [label]: { url: "", uploaded: "", existing: "" } }
+  let colorPhotoDrafts = {};
+  let sizePhotoDrafts = {};
 
   function loadLocalProducts() {
     try {
@@ -824,8 +824,6 @@
     el._t = setTimeout(() => { el.style.display = "none"; }, 2200);
   }
 
-  // Estilo Mercado Libre: si el color/tamaño elegido tiene foto propia la muestra;
-  // si no tiene, cae en la foto principal del producto.
   function getActivePhoto(p, st) {
     const sizeObj = p.sizes[st.sizeIdx];
     const colorObj = p.colors[st.colorIdx];
@@ -1112,6 +1110,11 @@
     }
   }
 
+  function getDraftPhoto(draft) {
+    if (!draft) return "";
+    return draft.uploaded || normalizeImageUrl(draft.url) || draft.existing || "";
+  }
+
   function updateMainThumbPreview() {
     const urlVal = normalizeImageUrl(document.getElementById("adm-photo-url").value);
     const previewSrc = uploadedMainPhotoData || urlVal || editingExistingMainPhoto || "";
@@ -1137,12 +1140,12 @@
           uploadedMainPhotoData = dataUrl;
           updateMainThumbPreview();
         } else if (kind === "color") {
-          if (!colorPhotoDrafts[key]) colorPhotoDrafts[key] = { url: "", uploaded: "" };
+          if (!colorPhotoDrafts[key]) colorPhotoDrafts[key] = { url: "", uploaded: "", existing: "" };
           colorPhotoDrafts[key].uploaded = dataUrl;
           const thumb = document.getElementById("thumb-color-" + encodeURIComponent(key));
           setThumbContent(thumb, dataUrl, key);
         } else if (kind === "size") {
-          if (!sizePhotoDrafts[key]) sizePhotoDrafts[key] = { url: "", uploaded: "" };
+          if (!sizePhotoDrafts[key]) sizePhotoDrafts[key] = { url: "", uploaded: "", existing: "" };
           sizePhotoDrafts[key].uploaded = dataUrl;
           const thumb = document.getElementById("thumb-size-" + encodeURIComponent(key));
           setThumbContent(thumb, dataUrl, key);
@@ -1163,9 +1166,12 @@
     if (validColors.length) {
       colorsWrap.innerHTML = `<span class="variant-label">🎨 Fotos por color (opcional — si no cargás, usa la foto principal)</span>` +
         validColors.map(c => {
-          if (!colorPhotoDrafts[c.label]) colorPhotoDrafts[c.label] = { url: c.photo || "", uploaded: "" };
+          if (!colorPhotoDrafts[c.label]) {
+            colorPhotoDrafts[c.label] = { url: c.photo || "", uploaded: "", existing: c.photo || "" };
+          }
           const draft = colorPhotoDrafts[c.label];
-          const preview = draft.uploaded || normalizeImageUrl(draft.url) || c.photo || "";
+          const preview = getDraftPhoto(draft);
+          const displayUrl = draft.url || draft.existing || "";
           const enc = encodeURIComponent(c.label);
           return `
             <div class="variant-photo-row">
@@ -1173,7 +1179,7 @@
               <div style="display:flex; flex-direction:column; gap:6px;">
                 <strong style="font-size:0.8rem;">Color: ${c.label}</strong>
                 <div class="form-grid">
-                  <input type="text" placeholder="Enlace de foto para ${c.label}" value="${(draft.url || "").replace(/"/g, "&quot;")}" oninput="onVariantUrlInput('color','${c.label.replace(/'/g, "\\'")}',this.value)" />
+                  <input type="text" placeholder="Enlace de foto para ${c.label}" value="${displayUrl.replace(/"/g, "&quot;")}" oninput="onVariantUrlInput('color','${c.label.replace(/'/g, "\\'")}',this.value)" />
                   <input type="file" accept="image/*" onchange="handleVariantFile(this,'color','${c.label.replace(/'/g, "\\'")}')" />
                 </div>
               </div>
@@ -1189,9 +1195,12 @@
     if (validSizes.length) {
       sizesWrap.innerHTML = `<span class="variant-label">📏 Fotos por tamaño (opcional — si no cargás, usa la foto principal)</span>` +
         validSizes.map(s => {
-          if (!sizePhotoDrafts[s.label]) sizePhotoDrafts[s.label] = { url: s.photo || "", uploaded: "" };
+          if (!sizePhotoDrafts[s.label]) {
+            sizePhotoDrafts[s.label] = { url: s.photo || "", uploaded: "", existing: s.photo || "" };
+          }
           const draft = sizePhotoDrafts[s.label];
-          const preview = draft.uploaded || normalizeImageUrl(draft.url) || s.photo || "";
+          const preview = getDraftPhoto(draft);
+          const displayUrl = draft.url || draft.existing || "";
           const enc = encodeURIComponent(s.label);
           return `
             <div class="variant-photo-row">
@@ -1199,7 +1208,7 @@
               <div style="display:flex; flex-direction:column; gap:6px;">
                 <strong style="font-size:0.8rem;">Tamaño: ${s.label}</strong>
                 <div class="form-grid">
-                  <input type="text" placeholder="Enlace de foto para ${s.label}" value="${(draft.url || "").replace(/"/g, "&quot;")}" oninput="onVariantUrlInput('size','${s.label.replace(/'/g, "\\'")}',this.value)" />
+                  <input type="text" placeholder="Enlace de foto para ${s.label}" value="${displayUrl.replace(/"/g, "&quot;")}" oninput="onVariantUrlInput('size','${s.label.replace(/'/g, "\\'")}',this.value)" />
                   <input type="file" accept="image/*" onchange="handleVariantFile(this,'size','${s.label.replace(/'/g, "\\'")}')" />
                 </div>
               </div>
@@ -1213,14 +1222,14 @@
 
   function onVariantUrlInput(kind, label, val) {
     if (kind === "color") {
-      if (!colorPhotoDrafts[label]) colorPhotoDrafts[label] = { url: "", uploaded: "" };
+      if (!colorPhotoDrafts[label]) colorPhotoDrafts[label] = { url: "", uploaded: "", existing: "" };
       colorPhotoDrafts[label].url = val;
-      const preview = colorPhotoDrafts[label].uploaded || normalizeImageUrl(val);
+      const preview = getDraftPhoto(colorPhotoDrafts[label]);
       setThumbContent(document.getElementById("thumb-color-" + encodeURIComponent(label)), preview, label);
     } else {
-      if (!sizePhotoDrafts[label]) sizePhotoDrafts[label] = { url: "", uploaded: "" };
+      if (!sizePhotoDrafts[label]) sizePhotoDrafts[label] = { url: "", uploaded: "", existing: "" };
       sizePhotoDrafts[label].url = val;
-      const preview = sizePhotoDrafts[label].uploaded || normalizeImageUrl(val);
+      const preview = getDraftPhoto(sizePhotoDrafts[label]);
       setThumbContent(document.getElementById("thumb-size-" + encodeURIComponent(label)), preview, label);
     }
   }
@@ -1255,10 +1264,20 @@
     sizePhotoDrafts = {};
 
     (p.colors || []).forEach(c => {
-      colorPhotoDrafts[c.label] = { url: c.photo && !c.photo.startsWith("data:") ? c.photo : "", uploaded: c.photo && c.photo.startsWith("data:") ? c.photo : "" };
+      const ph = c.photo || "";
+      colorPhotoDrafts[c.label] = {
+        url: ph && !ph.startsWith("data:") ? ph : "",
+        uploaded: ph && ph.startsWith("data:") ? ph : "",
+        existing: ph
+      };
     });
     (p.sizes || []).forEach(s => {
-      sizePhotoDrafts[s.label] = { url: s.photo && !s.photo.startsWith("data:") ? s.photo : "", uploaded: s.photo && s.photo.startsWith("data:") ? s.photo : "" };
+      const ph = s.photo || "";
+      sizePhotoDrafts[s.label] = {
+        url: ph && !ph.startsWith("data:") ? ph : "",
+        uploaded: ph && ph.startsWith("data:") ? ph : "",
+        existing: ph
+      };
     });
 
     document.getElementById("adm-form-title").textContent = `✏️ Editando: ${p.name}`;
@@ -1291,13 +1310,17 @@
 
     const finalSizes = baseSizes.map(s => {
       const draft = sizePhotoDrafts[s.label];
-      const vPhoto = draft ? (draft.uploaded || normalizeImageUrl(draft.url) || s.photo || "") : (s.photo || "");
+      const vPhoto = draft
+        ? (draft.uploaded || normalizeImageUrl(draft.url) || draft.existing || s.photo || "")
+        : (s.photo || "");
       return { ...s, photo: vPhoto };
     });
 
     const finalColors = baseColors.map(c => {
       const draft = colorPhotoDrafts[c.label];
-      const vPhoto = draft ? (draft.uploaded || normalizeImageUrl(draft.url) || c.photo || "") : (c.photo || "");
+      const vPhoto = draft
+        ? (draft.uploaded || normalizeImageUrl(draft.url) || draft.existing || c.photo || "")
+        : (c.photo || "");
       return { ...c, photo: vPhoto };
     });
 
