@@ -229,7 +229,7 @@
 
     .card-img-wrap {
       position: relative;
-      height: 305px;
+      height: 332px;
       background: var(--surface-alt);
       overflow: hidden;
     }
@@ -262,16 +262,16 @@
       position: absolute;
       left: 0;
       right: 0;
-      bottom: 0;
+      bottom: -22px;
       z-index: 2;
-      padding: 135px 14px 12px;
+      padding: 155px 14px 30px;
       background: linear-gradient(
         to bottom,
         rgba(250, 249, 246, 0) 0%,
-        rgba(250, 249, 246, 0.08) 32%,
-        rgba(250, 249, 246, 0.34) 58%,
-        rgba(250, 249, 246, 0.78) 82%,
-        rgba(250, 249, 246, 0.98) 100%
+        rgba(250, 249, 246, 0.04) 38%,
+        rgba(250, 249, 246, 0.22) 64%,
+        rgba(250, 249, 246, 0.58) 84%,
+        rgba(250, 249, 246, 0.86) 100%
       );
       display: flex;
       justify-content: space-between;
@@ -331,12 +331,14 @@
     .placeholder-3d span { font-size: 2rem; }
 
     .card-body {
-      padding: 6px 14px 14px;
+      position: relative;
+      z-index: 1;
+      padding: 20px 14px 14px;
       display: flex;
       flex-direction: column;
       gap: 10px;
       flex: 1;
-      background: var(--bg);
+      background: transparent;
     }
 
     .card-desc { font-size: 0.84rem; color: var(--muted); }
